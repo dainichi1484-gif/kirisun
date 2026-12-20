@@ -303,6 +303,13 @@ tr.muted th, tr.muted td { color: var(--ink-2); }
 .ch-mv { display: flex; flex-direction: column; gap: 4px; }
 .ch-mv button { appearance: none; width: 40px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; line-height: 1; color: var(--ink); }
 .ch-mv button:disabled { opacity: .3; }
+.ch-tot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 2px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+.ch-tot > span { font-size: 13px; font-weight: 700; }
+.ch-tot label { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.ch-tot input { width: 92px; font-family: var(--font-num); font-size: 22px; font-weight: 700; text-align: right; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.ch-tot small { flex-basis: 100%; font-size: 11.5px; color: var(--ink-2); line-height: 1.45; }
+.ch-tot small.bad { color: var(--danger); font-weight: 700; }
+.ch-auto { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--accent); color: var(--accent-ink); }
 .ch-fig { background: var(--bg); border-radius: 12px; padding: 6px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 4; box-shadow: 0 0 0 1px var(--line), 0 6px 14px rgba(0, 0, 0, .14); }
 .ch-svg { width: 100%; height: auto; display: block; max-height: 34vh; }
 .cf-dim { stroke: var(--ink); stroke-width: 1.4; fill: none; }
@@ -1674,9 +1681,38 @@ button.fd-row:active { background: var(--surface-2); }
     if (mode === 'off') return '離れ' + (ra === 'c' && rb === 'c' ? '' : '（' + (ra === rb ? {o: '外々', i: '内々'}[ra] : REF_S[ra] + '〜' + REF_S[rb]) + '）');
     if (ra === rb) return {c: '芯々', o: '外々', i: '内々', t: '先〜先'}[ra]; return REF_S[ra] + '〜' + REF_S[rb];
   }
+  function chTotOk(c, j, geo) {   // 継手 j が前後まっすぐ（ソケット・径違いソケット・インクリーザ・チーズの通りなど）か
+    var last = c.nodes.length - 1;
+    if (j <= 0 || j >= last) return false;
+    if (c.nodes[j].out === 'SPIG' || (j > 1 && c.nodes[j - 1].out === 'SPIG')) return false;
+    return !!geo[j] && geo[j].turn === 0;
+  }
+  function chTotals(c, raw, geo) {   // 通し寸法（前後の継手の間）から、空いている管の寸法を出す
+    var auto = {}, info = {}, last = c.nodes.length - 1;
+    function ref(k, side, inf) { var r = c.refs[k][side === 'a' ? 0 : 1]; return inf.refsCC.indexOf(r) < 0 ? 'c' : r; }
+    function val(k) { return !isNaN(raw[k]) ? raw[k] : (auto[k] !== undefined ? auto[k] : NaN); }
+    for (var pass = 0; pass < last; pass++) {
+      var moved = false;
+      for (var j = 1; j < last; j++) {
+        var tv = num(c.nodes[j].tot);
+        if (isNaN(tv) || !chTotOk(c, j, geo)) continue;
+        var a1 = chEndInfo(c, j - 1, 'a', geo), b1 = chEndInfo(c, j - 1, 'b', geo), a2 = chEndInfo(c, j, 'a', geo), b2 = chEndInfo(c, j, 'b', geo);
+        var o1a = chOff(a1, ref(j - 1, 'a', a1)), o1b = chOff(b1, ref(j - 1, 'b', b1)), o2a = chOff(a2, ref(j, 'a', a2)), o2b = chOff(b2, ref(j, 'b', b2));
+        var tcc = tv - o1a - o2b, m1 = val(j - 1), m2 = val(j);
+        info[j] = {t: tv, tcc: r1(tcc)};
+        if (!isNaN(m1) && isNaN(m2)) { auto[j] = r1(tcc - (m1 - o1a - o1b) + o2a + o2b); moved = true; }
+        else if (isNaN(m1) && !isNaN(m2)) { auto[j - 1] = r1(tcc - (m2 - o2a - o2b) + o1a + o1b); moved = true; }
+        else if (!isNaN(raw[j - 1]) && !isNaN(raw[j])) info[j].diff = r1(tcc - (m1 - o1a - o1b) - (m2 - o2a - o2b));
+      }
+      if (!moved) break;
+    }
+    return {auto: auto, info: info};
+  }
   function chSegs(c) {   // 図の形と、管ごとの寸法・切り寸
     var raw = c.segs.map(function (v) { return num(v); });
     var geo = chGeo(c, raw), res = [];
+    var TT = chTotals(c, raw, geo);
+    Object.keys(TT.auto).forEach(function (k) { if (isNaN(raw[k])) raw[k] = TT.auto[k]; });
     for (var i = 0; i < c.nodes.length - 1; i++) {
       if (i > 0 && c.nodes[i].out === 'SPIG') {
         var KN = c.nodes[i], dsz = KN.os, su = st.sys === 'su', dv = st.sys === 'dv', tol = 0;
@@ -1723,8 +1759,9 @@ button.fd-row:active { background: var(--surface-2); }
       var warn = st.sys === 'su' && ((A.o && /^RT:/.test(A.o.key)) || (B.o && /^RT:/.test(B.o.key))) ? '径違いティーはベンカンの芯々の表にないので、径違いティーの寸法から計算しています（最低カット寸法は管の太さで決まるので同じ）' : '';
       res.push({size: c.nodes[i + 1].p, A: A, B: B, ra: rf[0], rb: rf[1], mode: mode, offOk: offOk, off: base, m: m, cc: cc, len: len, err: err, warn: warn, gap: gap, minCC: minCC, minCut: minCut, minM: minM, ok: !isNaN(cc) && !isNaN(A.z) && !isNaN(B.z) && len > 0 && !err});
     }
+    res.forEach(function (g, k) { if (TT.auto[k] !== undefined && !String(c.segs[k] || '').trim()) g.auto = true; });
     var ccs = res.map(function (g) { return g.cc; });
-    return {geo: chGeo(c, ccs), segs: res};
+    return {geo: chGeo(c, ccs), segs: res, tot: TT.info};
   }
   function chDirHtml(g) {   // 片ソケットの短管を次の継手に直結：何mmカットか
     if (g.L1 === undefined) return '<small>この片受けは差口の長さのデータがないので、寸法の計算はできません</small>';
@@ -1769,13 +1806,27 @@ button.fd-row:active { background: var(--surface-2); }
     return '<span class="ch-cv">最低カット寸法 ' + fmt(g.minCut) + '（' + how + '）・最短の' + nm + ' ' + fmt(g.minM) + '</span>' +
       (g.warn ? '<span class="ch-cv">※ ' + esc(g.warn) + '</span>' : '');
   }
+  function chTotMsg(c, R, j) {
+    var t = R.tot && R.tot[j], a = chNo(j - 1), b = chNo(j);
+    if (!t) return '前後の継手の間（' + a + '＋' + b + '）を入れておくと、' + a + 'か' + b + 'の片方を入れれば残りが出ます。';
+    if (t.diff !== undefined) return Math.abs(t.diff) < 0.05 ? a + '＋' + b + ' が通し寸法とぴったり合っています。' : '⚠ ' + a + '＋' + b + ' が通し寸法と ' + fmt(Math.abs(t.diff)) + 'mm ' + (t.diff > 0 ? '足りません' : '長いです') + '。';
+    var g1 = R.segs[j - 1], g2 = R.segs[j];
+    if (g1 && g1.auto) return a + 'は通し寸法の残りで ' + fmt(g1.m) + ' です。';
+    if (g2 && g2.auto) return b + 'は通し寸法の残りで ' + fmt(g2.m) + ' です。';
+    return a + 'か' + b + 'の片方を入れると、残りが出ます。';
+  }
+  function chTotHtml(c, R, j) {
+    var t = R.tot && R.tot[j], bad = t && t.diff !== undefined && Math.abs(t.diff) >= 0.05;
+    return '<div class="ch-tot"><span>通し寸法（' + chNo(j - 1) + '＋' + chNo(j) + '）</span><label><input inputmode="decimal" autocomplete="off" enterkeyhint="done" data-ctot="' + j + '" value="' + esc(c.nodes[j].tot || '') + '" placeholder="前後の継手の間" aria-label="通し寸法（' + chNo(j - 1) + 'と' + chNo(j) + 'の合計）"><span>mm</span></label>' +
+      '<small id="chTotM' + j + '"' + (bad ? ' class="bad"' : '') + '>' + esc(chTotMsg(c, R, j)) + '</small></div>';
+  }
   function chResHtml(g) {
     if (g.direct) return chDirHtml(g);
     var conv = isNaN(g.cc) ? '' : (g.mode === 'off' ? '<span class="ch-cv">斜めの芯々 ' + fmt(g.cc) + '（' + (g.ra !== 'c' || g.rb !== 'c' ? '離れの芯 ' + fmt(g.off) : '離れ ' + fmt(g.off)) + ' × 1.414）</span>' :
       ((g.ra !== 'c' || g.rb !== 'c') ? '<span class="ch-cv">芯々に直すと ' + fmt(g.cc) + '</span>' : ''));
     if (g.err) return '<span class="ch-err">⚠ 合いません</span><b>' + (g.len > 0 ? '<s>' + fmt(g.len) + '</s>' : '—') + '</b><small>' + esc(g.err) + '</small>' + conv + (g.alt || '');
     return '<span>切り</span><b>' + (g.ok ? fmt(g.len) : '—') + '</b><small>' +
-      (isNaN(g.m) ? '寸法を入れてください' : fmt(g.cc) + ' − ' + term(g.A.z) + ' − ' + term(g.B.z)) + '</small>' + conv + chMinTxt(g);
+      (isNaN(g.m) ? '寸法を入れてください' : (g.auto ? '通し寸法の残り ' + fmt(g.m) + '　' : '') + fmt(g.cc) + ' − ' + term(g.A.z) + ' − ' + term(g.B.z)) + '</small>' + conv + chMinTxt(g);
   }
   var chActive = -1, chLast = -1;
   function chTarget() {   // 電卓の数字を入れる管：最後に触った管 → 空いている管 → 1本目
@@ -1945,6 +1996,7 @@ button.fd-row:active { background: var(--surface-2); }
       c2.nodes.splice(i + 1, 0, red(redUp), red(redDn)); put = [i + 1, i + 2]; sIdx = i + 1;
     }
     var add = put.length;
+    if (add === 1 && seg) c2.nodes[i + 1].tot = seg;
     var segs = [], refs = [], modes = [];
     for (var k = 0; k <= add; k++) { segs.push(''); refs.push([k === 0 ? ra : 'c', k === add ? rb : 'c']); modes.push('cc'); }
     c2.segs.splice.apply(c2.segs, [i, 1].concat(segs));
@@ -2001,7 +2053,7 @@ button.fd-row:active { background: var(--surface-2); }
     var i = szFor; if (i < 0) return;
     var fx = chSizeFix(chain(), i, z); if (!fx) return;
     chains[st.sys] = fx.c; chSave(); closeSz(); renderChain();
-    toast(chNo(i) + 'の管に' + fx.name + (fx.n > 1 ? 'を2つ' : 'を') + '入れました。管が分かれたので、' + (fx.seg ? '元の寸法 ' + fx.seg + ' を分けて' : 'それぞれ寸法を') + '入れてください');
+    toast(chNo(i) + 'の管に' + fx.name + (fx.n > 1 ? 'を2つ' : 'を') + '入れました。' + (fx.seg ? (fx.n > 1 ? '元の寸法 ' + fx.seg + ' を分けて入れてください' : '元の寸法 ' + fx.seg + ' は通し寸法に入れたので、片方を入れれば残りが出ます') : '管が分かれたので、それぞれ寸法を入れてください'));
   }
   function chReveal(el) {   // 入力欄が上の図の裏やキーボードの下に隠れないようにスクロール
     if (!el) return;
@@ -2047,6 +2099,7 @@ button.fd-row:active { background: var(--surface-2); }
       h += '<div class="ch-sub">' + (ps.length > 1 ? '<span>出口</span>' + ps.map(function (x) {
         return '<button type="button" class="vchip" data-cout="' + i + '" data-ckey="' + esc(x.key) + '" aria-pressed="' + (x.key === nd.out) + '">' + esc(x.label || '出口') + '<small>' + fmt(chZ(x.size, x.key)) + '</small></button>';
       }).join('') : '') + (chCanSwap(c, i) ? '<button type="button" class="vchip ch-sw" data-cswap="' + i + '">' + (/^KL/.test(nd.k) ? '普通のエルボにする' : chKLName() + 'にする') + '</button>' : '') + (o.key !== 'none' ? '<button type="button" class="ch-info" data-cinfo="' + i + '">芯〜面・差込を見る</button>' : '') + '</div>';
+      if (chTotOk(c, i, R.geo)) h += chTotHtml(c, R, i);
       h += '</li>';
       if (!last && R.segs[i].direct && R.segs[i].L1 === undefined) {
         h += '<li class="ch-p ch-direct"><span class="ch-bar" aria-hidden="true"></span><div class="ch-pc"><span class="ch-dl">差口で直結（管なし・' + esc(sizeLabel(st.sys, R.segs[i].size)) + '）</span><div class="ch-res" id="chRes' + i + '">' + chDirHtml(R.segs[i]) + '</div></div></li>';
@@ -2065,6 +2118,7 @@ button.fd-row:active { background: var(--surface-2); }
       }
     });
     $('chain').innerHTML = h;
+    R.segs.forEach(function (g, i) { var inp = document.querySelector('#chain [data-cseg="' + i + '"]'); if (inp && g.auto) inp.placeholder = fmt(g.m); });
     chFigure(c, R);
     chSumUpdate(R);
     chEdSync(R);
@@ -2110,7 +2164,12 @@ button.fd-row:active { background: var(--surface-2); }
   function chRefresh() {   // 入力中は一覧を作り直さず、数字と図だけ更新
     var c = chain(), R = chSegs(c);
     chAddSugg(c, R);
-    R.segs.forEach(function (g, i) { var r = $('chRes' + i); if (r) r.innerHTML = chResHtml(g); });
+    R.segs.forEach(function (g, i) {
+      var r = $('chRes' + i); if (r) r.innerHTML = chResHtml(g);
+      var inp = document.querySelector('#chain [data-cseg="' + i + '"]'); if (inp) inp.placeholder = g.auto ? fmt(g.m) : '入れる';
+    });
+    Object.keys(R.tot || {}).forEach(function (j) { var m = $('chTotM' + j); if (m) { m.textContent = chTotMsg(c, R, Number(j)); var t = R.tot[j]; m.classList.toggle('bad', t.diff !== undefined && Math.abs(t.diff) >= 0.05); } });
+    [].forEach.call(document.querySelectorAll('#chain [data-ctot]'), function (x) { var j = Number(x.getAttribute('data-ctot')); if (!(R.tot && R.tot[j])) { var m = $('chTotM' + j); if (m) { m.textContent = chTotMsg(c, R, j); m.classList.remove('bad'); } } });
     chFigure(c, R); chSumUpdate(R); chEdSync(R);
   }
   function openChainPick(i) {
@@ -2878,11 +2937,13 @@ button.fd-row:active { background: var(--surface-2); }
     try { $('chEdIn').focus({preventScroll: true}); } catch (x) {}
   });
   $('chain').addEventListener('input', function (e) {
-    var t = e.target; if (!t.hasAttribute('data-cseg')) return;
+    var t = e.target;
+    if (t.hasAttribute('data-ctot')) { var c0 = chain(), nd0 = c0.nodes[Number(t.getAttribute('data-ctot'))]; if (nd0) { nd0.tot = t.value; chSave(); chRefresh(); } return; }
+    if (!t.hasAttribute('data-cseg')) return;
     var c = chain(); c.segs[Number(t.getAttribute('data-cseg'))] = t.value; chSave();
     chRefresh();
   });
-  $('chain').addEventListener('keydown', function (e) { if (e.target.hasAttribute('data-cseg') && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); e.target.blur(); } });
+  $('chain').addEventListener('keydown', function (e) { if ((e.target.hasAttribute('data-cseg') || e.target.hasAttribute('data-ctot')) && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); e.target.blur(); } });
   function chAddEnd() {
     var c = chain(), ln = c.nodes[c.nodes.length - 1], ps = partners(ln.p, ln.k);
     if (!ps.length) { toast('この継手の先には管をつなげません'); return; }
@@ -2895,12 +2956,12 @@ button.fd-row:active { background: var(--surface-2); }
     var c = chain(); if (i < 0 || i >= c.segs.length) return;
     var p = c.nodes[i + 1].p;
     var old = String(c.segs[i] || '').trim(), rb = c.refs[i][1];
-    c.nodes.splice(i + 1, 0, {k: chFind(p, 'S') ? 'S' : 'L'});
+    c.nodes.splice(i + 1, 0, {k: chFind(p, 'S') ? 'S' : 'L', tot: old});
     c.segs[i] = ''; c.refs[i][1] = 'c';
     c.segs.splice(i + 1, 0, ''); c.refs.splice(i + 1, 0, ['c', rb]); c.modes.splice(i + 1, 0, 'cc');
     chFix(c); chSave(); renderChain();
     openChainPick(i + 1);
-    toast('管が2本に分かれました。' + (old ? '元の寸法 ' + old + ' を2本に分けて' : 'それぞれ寸法を') + '入れてください');
+    toast('管が2本に分かれました。' + (old ? '元の寸法 ' + old + ' は通し寸法に入れたので、片方を入れれば残りが出ます' : 'それぞれ寸法を入れてください'));
   }
   $('chAdd').addEventListener('click', chAddEnd);
   function chStep(d) {
