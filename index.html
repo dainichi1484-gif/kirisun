@@ -3426,6 +3426,123 @@ button.fd-row:active { background: var(--surface-2); }
 })();
 </script>
 
+<style>
+#authGate { position: fixed; inset: 0; z-index: 9999; background: var(--bg, #EDEFEA); color: var(--ink, #14171B); overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: calc(env(safe-area-inset-top, 0px) + 32px) 20px calc(env(safe-area-inset-bottom, 0px) + 32px); font-family: var(--font-ui, system-ui, sans-serif); }
+#authGate[hidden] { display: none !important; }
+html.auth-lock, html.auth-lock body { overflow: hidden !important; }
+.ag-box { max-width: 420px; margin: 0 auto; }
+.ag-logo { width: 72px; height: 72px; border-radius: 18px; display: block; margin: 0 auto 14px; }
+.ag-box h1 { text-align: center; font-size: 24px; margin: 0 0 4px; }
+.ag-lead { text-align: center; font-size: 14px; color: var(--ink-2, #5A626A); margin: 0 0 22px; line-height: 1.6; }
+.ag-box label { display: block; font-size: 14px; font-weight: 700; margin: 14px 0 6px; }
+.ag-box input { width: 100%; box-sizing: border-box; font-size: 18px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line, #C9CDC5); background: var(--surface, #fff); color: inherit; }
+.ag-btn { display: block; width: 100%; margin-top: 22px; min-height: 52px; border: 0; border-radius: 12px; background: var(--ink, #14171B); color: var(--surface, #fff); font-size: 17px; font-weight: 700; }
+.ag-btn:disabled { opacity: .5; }
+.ag-msg { margin: 16px 0 0; padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 1.6; background: var(--surface, #fff); border: 1px solid var(--danger, #B42318); color: var(--danger, #B42318); font-weight: 700; }
+.ag-msg[hidden] { display: none; }
+.ag-note { margin-top: 22px; font-size: 12.5px; color: var(--ink-2, #5A626A); line-height: 1.7; }
+.ag-steps { margin: 0; padding: 16px 18px 16px 36px; background: var(--surface, #fff); border-radius: 12px; font-size: 15px; line-height: 1.9; }
+.ag-steps b { font-weight: 700; }
+</style>
+<div id="authGate" role="dialog" aria-modal="true" aria-labelledby="agTitle" hidden>
+  <div class="ag-box">
+    <img class="ag-logo" src="apple-touch-icon.png" alt="">
+    <h1 id="agTitle">配管切り寸法</h1>
+    <div id="agInstall" hidden>
+      <p class="ag-lead">ホーム画面に追加してから開いてください。<br>（電波がない現場でも使えるようになります）</p>
+      <ol class="ag-steps">
+        <li>画面の下の <b>共有ボタン</b>（四角に上向きの矢印）を押す</li>
+        <li><b>「ホーム画面に追加」</b>を押す</li>
+        <li>ホーム画面にできた<b>「切り寸法」</b>のアイコンから開いて、ログインする</li>
+      </ol>
+      <p class="ag-note">Safariのままログインすると、ホーム画面のアプリとは別のスマホとして記録されてしまいます。かならずホーム画面のアイコンから開いてログインしてください。</p>
+    </div>
+    <form id="agForm" hidden autocomplete="on">
+      <p class="ag-lead">配られたメールアドレスとパスワードを入れてください。</p>
+      <label for="agEmail">メールアドレス</label>
+      <input id="agEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      <label for="agPass">パスワード</label>
+      <input id="agPass" type="password" autocomplete="current-password" required>
+      <button type="submit" class="ag-btn" id="agGo">ログイン</button>
+      <p class="ag-msg" id="agMsg" role="alert" hidden></p>
+      <p class="ag-note">1つのIDで使えるのは1台のスマホだけです。機種変更などで使えなくなったときは、ダイニチ設備の石橋まで連絡してください。<br>一度ログインすれば、30日間は電波がなくても使えます。</p>
+    </form>
+  </div>
+</div>
+<script>
+(function () {
+  var SB_URL = 'https://xbkiavluwlmkrbvjqfsu.supabase.co', SB_KEY = 'sb_publishable_CHZ8cK5UoyK_n2LrHuXwDw_U_sZW29r';
+  var KEY = 'kirisun-auth-v1', DEV = 'kirisun-device-v1', DAYS = 30 * 24 * 3600 * 1000;
+  var gate = document.getElementById('authGate'), form = document.getElementById('agForm'), msg = document.getElementById('agMsg');
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
+  function dev() {
+    var d = null; try { d = localStorage.getItem(DEV); } catch (e) {}
+    if (!d) { d = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2); try { localStorage.setItem(DEV, d); } catch (e) {} }
+    return d;
+  }
+  function devName() { var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : (/iPad/.test(u) ? 'iPad' : (/Android/.test(u) ? 'Android' : 'パソコン')); }
+  var standalone = (window.navigator.standalone === true) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function show(mode, text) {
+    gate.hidden = false; document.documentElement.classList.add('auth-lock');
+    document.getElementById('agInstall').hidden = mode !== 'install';
+    form.hidden = mode !== 'login';
+    if (text) { msg.textContent = text; msg.hidden = false; } else msg.hidden = true;
+    if (mode === 'login') { var a = load(); if (a && a.email) document.getElementById('agEmail').value = a.email; }
+  }
+  function hide() { gate.hidden = true; document.documentElement.classList.remove('auth-lock'); }
+  function api(path, body, token) {
+    var h = {'apikey': SB_KEY, 'Content-Type': 'application/json'};
+    if (token) h['Authorization'] = 'Bearer ' + token;
+    return fetch(SB_URL + path, {method: 'POST', headers: h, body: JSON.stringify(body)}).then(function (r) {
+      return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return {ok: r.ok, status: r.status, j: j}; });
+    });
+  }
+  function claim(tok) { return api('/rest/v1/rpc/claim_device', {p_device: dev(), p_name: devName()}, tok); }
+  var OTHER = 'このIDは別のスマホで使われています。機種変更などのときは、ダイニチ設備の石橋まで連絡してください。';
+  function lockOut(text) { var a = load() || {}; save({email: a.email}); show('login', text); }
+  // 電波があるときに、IDがまだ有効か・同じスマホかを確かめる
+  function check(a) {
+    if (!navigator.onLine || !a.rt) return;
+    api('/auth/v1/token?grant_type=refresh_token', {refresh_token: a.rt}).then(function (r) {
+      if (!r.ok) { if (r.status === 400 || r.status === 401 || r.status === 403) lockOut('ログインの有効期限が切れたか、IDが止められています。もう一度ログインしてください。'); return; }
+      a.rt = r.j.refresh_token; save(a);
+      return claim(r.j.access_token).then(function (c) {
+        if (!c.ok) return;
+        if (c.j === 'ok') { a.until = Date.now() + DAYS; save(a); hide(); }
+        else if (c.j === 'other_device') lockOut(OTHER);
+      });
+    }).catch(function () {});
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = document.getElementById('agEmail').value.trim(), pass = document.getElementById('agPass').value, go = document.getElementById('agGo');
+    if (!navigator.onLine) { show('login', '最初のログインは、電波のあるところでしてください。'); return; }
+    go.disabled = true; go.textContent = '確認しています…'; msg.hidden = true;
+    api('/auth/v1/token?grant_type=password', {email: email, password: pass}).then(function (r) {
+      if (!r.ok) throw {t: 'メールアドレスかパスワードが違います。'};
+      return claim(r.j.access_token).then(function (c) {
+        if (!c.ok) throw {t: 'ログインの確認ができませんでした。少し時間をおいて、もう一度試してください。'};
+        if (c.j === 'other_device') throw {t: OTHER};
+        if (c.j !== 'ok') throw {t: 'ログインの確認ができませんでした。'};
+        save({email: email, rt: r.j.refresh_token, until: Date.now() + DAYS});
+        document.getElementById('agPass').value = '';
+        hide();
+      });
+    }).catch(function (x) {
+      show('login', (x && x.t) || '通信がうまくいきませんでした。電波のあるところで、もう一度試してください。');
+    }).then(function () { go.disabled = false; go.textContent = 'ログイン'; });
+  });
+  var a = load();
+  if (a && a.rt && a.until > Date.now()) { hide(); check(a); }
+  else if (a && a.rt && navigator.onLine) { show('login'); check(a); }
+  else if (ios && !standalone) show('install');
+  else show('login', a && a.rt ? '30日以上ログインの確認ができていません。電波のあるところで開き直すか、もう一度ログインしてください。' : '');
+  window.addEventListener('online', function () { var b = load(); if (b && b.rt) check(b); });
+})();
+</script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
