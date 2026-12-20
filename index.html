@@ -2,14 +2,14 @@
 </style>
 <title>配管切り寸法</title>
 <meta name="description" content="配管の切り寸法を出す現場用の計算アプリ。継手をつなげて図で確認、最低カット寸法のチェック付き。電波がなくても使えます。">
-<meta name="theme-color" content="#1A1E23">
+<meta name="theme-color" content="#EDEFEA">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="切り寸法">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head><body>
 <style>@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/barlow-condensed-500.woff2) format("woff2")}@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-600.woff2) format("woff2")}@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-700.woff2) format("woff2")}</style>
 <style>
@@ -33,18 +33,7 @@
   --font-num: "Barlow Condensed", "Arial Narrow", "BIZ UDPGothic", system-ui, sans-serif;
   --r: 10px;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #111418; --surface: #1B1F25; --surface-2: #262B32; --ink: #E8EBE6; --ink-2: #9BA4AC;
-    --line: #343A42; --fit: #49515A; --accent: #F0C232; --accent-ink: #14171B; --sel: #E8EBE6; --sel-ink: #14171B;
-    --danger: #FF8A80; --focus: #79B0FF; --scrim: rgba(0, 0, 0, .6); color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #111418; --surface: #1B1F25; --surface-2: #262B32; --ink: #E8EBE6; --ink-2: #9BA4AC;
-  --line: #343A42; --fit: #49515A; --accent: #F0C232; --accent-ink: #14171B; --sel: #E8EBE6; --sel-ink: #14171B;
-  --danger: #FF8A80; --focus: #79B0FF; --scrim: rgba(0, 0, 0, .6); color-scheme: dark;
-}
+:root { color-scheme: light; }
 
 body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 15px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
 * { box-sizing: border-box; }
@@ -371,8 +360,6 @@ tr.muted th, tr.muted td { color: var(--ink-2); }
 .ch-swap { appearance: none; flex-basis: 100%; text-align: left; border: 1px solid var(--focus); background: color-mix(in srgb, var(--focus) 10%, var(--surface)); color: var(--ink); border-radius: 10px; padding: 9px 12px; font-size: 14px; font-weight: 700; margin-top: 4px; }
 .ch-sw { font-family: var(--font-ui); font-size: 13px; }
 .ch-warn { color: #9A5B00 !important; font-weight: 700; }
-:root[data-theme="dark"] .ch-warn { color: #FFB74D !important; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ch-warn { color: #FFB74D !important; } }
 .old { border: 1px dashed var(--line); border-radius: var(--r); }
 .old > summary { padding: 12px 14px; font-weight: 700; font-size: 14px; color: var(--ink-2); cursor: pointer; }
 .old > summary small { display: block; font-weight: 400; font-size: 11px; }
