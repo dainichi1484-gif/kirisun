@@ -937,6 +937,7 @@ button.fd-row:active { background: var(--surface-2); }
         out.push(O('Tbr', 'same', 'Tb', 'チーズ', '枝側', STEEL.L[p] - sc[p]));
         out.push(O('S', 'same', 'S', 'ソケット', '中心まで', STEEL.S[p] / 2 - sc[p]));
         if (FL_T[p] !== undefined) out.push(O('FL', 'same', 'FL', 'フランジ', 'ねじ込み・面から', FL_T[p] - sc[p]));
+        if (FL_T[p] !== undefined) out.push(O('FLJ', 'same', 'FLJ', '合わせフランジ', 'ねじ込み・ガスケット3mm・中心まで', r1(FL_T[p] - sc[p] + 1.5)));
       }
       STEEL.RL.forEach(function (r) {
         if (p === r[0]) red.push(O('RL:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'L', '径違いエルボ', r[0] + '×' + r[1] + '・' + p + '側', r[2] - sc[p], 'small'));
@@ -979,6 +980,7 @@ button.fd-row:active { background: var(--surface-2); }
       if (SU.KL45[p] !== undefined) out.push(O('KL45', 'same', 'KL45', '片ソケット45°エルボ', '', SU.KL45[p]));
       if (SU.WE[p] !== undefined) out.push(O('WE', 'same', 'WE', '水栓エルボ', '', SU.WE[p]));
       if (SU.S[p] !== undefined) out.push(O('S', 'same', 'S', 'ソケット', '中心まで', SU.S[p] / 2));
+      if (SU.LT[p] && SU.S[p] !== undefined) out.push(O('FLJ', 'same', 'FLJ', '合わせフランジ', 'LT短管＋ソケット・ガスケット3mm・中心まで', r1(SU.LT[p][0][1] + SU.S[p] + 1.5)));
       (SU.LT[p] || []).forEach(function (r, k) {   // フランジ面 → ラップ付短管 → ソケット → 切る管
         var key = k === 0 ? 'FLT' : 'FLT:' + p + 'x' + r[0] + ':' + p;
         out.push(O(key, k === 0 ? 'same' : 'red', 'FLT', 'フランジ', 'LT短管＋ソケット・面から', r[1] + SU.S[p]));
@@ -1196,6 +1198,10 @@ button.fd-row:active { background: var(--surface-2); }
         ports = {long: [36, 0], short: [-12, 0], br: [0, -36]};
         t = o.port === 'short' ? 'scale(-1 1)' : (br ? 'rotate(90)' : '');
         len = o.port === 'short' ? 12 : 36; break;
+      case 'FLJ':    // 合わせフランジ：原点がガスケットの中心。両側にフランジの板とボス
+        body = [['M7 0L1.5 0', 36], ['M-1.5 0L-7 0', 36], ['M17 0L7 0', wS + 8], ['M-7 0L-17 0', wO + 8]];
+        extra = '<path d="M0 -15L0 15" class="g-edge"/>';
+        len = 17; others = [[-17, 0]]; break;
       case 'FL':     // ねじ込みフランジ：原点がフランジ面。板＋管をねじ込むボス
         body = [['M5 0L0 0', 36], ['M15 0L5 0', wS + 8]];
         extra = '<path d="M0 -10L0 10" class="g-edge"/>';
@@ -1615,7 +1621,7 @@ button.fd-row:active { background: var(--surface-2); }
       v = q;
     } else if (o.icon === 'T') v = /br$/.test(oo.fam) ? [0, -1] : [-1, 0];
     else if (o.icon === 'Tb') v = [0, -1];
-    else if (o.icon === 'S' || o.icon === 'SS') v = [-1, 0];
+    else if (o.icon === 'S' || o.icon === 'SS' || o.icon === 'FLJ') v = [-1, 0];
     else { var g = geom(o, {noText: true}); v = g.others.length ? g.others[0] : [-1, 0]; }
     var l = Math.sqrt(v[0] * v[0] + v[1] * v[1]) || 1;
     return [v[0] / l, v[1] / l];
@@ -1659,7 +1665,7 @@ button.fd-row:active { background: var(--surface-2); }
     var key = side === 'a' ? (first ? n.k : n.out) : n.k, kp = side === 'a' ? (first ? c.p1 : n.os) : n.p, o = chFind(kp, key);
     var z = o ? o.v : NaN, info = {z: z, o: o, refs: ['c']};
     var ins = (INS[st.sys] || {})[pipeSz];
-    if (o && !CH_END.test(o.icon) && o.port !== 'ins' && ins !== undefined) { info.tip = z + ins; info.refs.push('t'); }
+    if (o && !CH_END.test(o.icon) && o.icon !== 'FLJ' && o.port !== 'ins' && ins !== undefined) { info.tip = z + ins; info.refs.push('t'); }
     var ang = null, osz = null;
     if (first || last) {   // 端の継手：その先の（図にない）管
       if (o && !/^(S|SS|WE|FL|FLT|none|manual)$/.test(o.icon)) {
@@ -3122,8 +3128,8 @@ button.fd-row:active { background: var(--surface-2); }
       '継手の記号：',
       'dv: L=90°エルボ, LL=大曲りエルボ, L45=45°エルボ, DT=90°Y(port: run=主管, br=枝), Y=45°Y(port: short=主管の短い側, long=主管の長い側, br=枝), LT=大曲りY(port: long=主管の長い側, short=主管の短い側, br=枝), KL90=90°片受けエルボ, KL45=45°片受けエルボ, IL90=パイプ内差90°エルボ(port: sock=受口側, ins=内差側), IL45=パイプ内差45°エルボ, SS=Sソケット, S=ソケット, IN=インクリーザ, none=継手なし（管端・桝や器具に直接）',
       'ac: L=90°エルボ, L45=45°エルボ, DT=チーズ(port: run=主管, br=枝), Y=45°Y(port: short=主管の短い側, long=主管の長い側, br=枝), S=ソケット, IN=径違いソケット, none=継手なし',
-      'ts と steel: L=エルボ, L45=45°エルボ, T=チーズ(port: run=主管, br=枝), S=ソケット, FL=ねじ込みフランジ（steel のみ。寸法はフランジ面から）, none=継手なし',
-      'su: L=90°エルボ, L45=45°エルボ, T=ティー(port: run=主管, br=枝), S=ソケット, IN=レジューサ, KL90=片ソケット90°エルボ, KL45=片ソケット45°エルボ, WE=水栓エルボ, FLT=フランジ（ラップ付短管＋ソケット、寸法はフランジ面から）, none=継手なし',
+      'ts と steel: L=エルボ, L45=45°エルボ, T=チーズ(port: run=主管, br=枝), S=ソケット, FL=ねじ込みフランジ（steel のみ。寸法はフランジ面から）, FLJ=合わせフランジ（steel のみ。管の途中のフランジ継ぎ）, none=継手なし',
+      'su: L=90°エルボ, L45=45°エルボ, T=ティー(port: run=主管, br=枝), S=ソケット, FLJ=合わせフランジ（管の途中のフランジ継ぎ）, IN=レジューサ, KL90=片ソケット90°エルボ, KL45=片ソケット45°エルボ, WE=水栓エルボ, FLT=フランジ（ラップ付短管＋ソケット、寸法はフランジ面から）, none=継手なし',
       'port は「切る管がその継手のどの口に入るか」です。',
       '',
       '寸法の書かれていない管、図が切れていて継手が分からない管も、分かる範囲で入れて note に書いてください。寸法や継手を推測で作らないこと。',
