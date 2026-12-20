@@ -937,7 +937,7 @@ button.fd-row:active { background: var(--surface-2); }
         out.push(O('Tbr', 'same', 'Tb', 'チーズ', '枝側', STEEL.L[p] - sc[p]));
         out.push(O('S', 'same', 'S', 'ソケット', '中心まで', STEEL.S[p] / 2 - sc[p]));
         if (FL_T[p] !== undefined) out.push(O('FL', 'same', 'FL', 'フランジ', 'ねじ込み・面から', FL_T[p] - sc[p]));
-        if (FL_T[p] !== undefined) out.push(O('FLJ', 'same', 'FLJ', '合わせフランジ', 'ねじ込み・ガスケット3mm・中心まで', r1(FL_T[p] - sc[p] + 1.5)));
+        if (FL_T[p] !== undefined) out.push(O('FLJ', 'same', 'FLJ', '合わせフランジ', 'ねじ込み・ガスケット1.5mm・中心まで', Math.round((FL_T[p] - sc[p] + 0.75) * 100) / 100));
       }
       STEEL.RL.forEach(function (r) {
         if (p === r[0]) red.push(O('RL:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'L', '径違いエルボ', r[0] + '×' + r[1] + '・' + p + '側', r[2] - sc[p], 'small'));
@@ -980,7 +980,7 @@ button.fd-row:active { background: var(--surface-2); }
       if (SU.KL45[p] !== undefined) out.push(O('KL45', 'same', 'KL45', '片ソケット45°エルボ', '', SU.KL45[p]));
       if (SU.WE[p] !== undefined) out.push(O('WE', 'same', 'WE', '水栓エルボ', '', SU.WE[p]));
       if (SU.S[p] !== undefined) out.push(O('S', 'same', 'S', 'ソケット', '中心まで', SU.S[p] / 2));
-      if (SU.LT[p] && SU.S[p] !== undefined) out.push(O('FLJ', 'same', 'FLJ', '合わせフランジ', 'LT短管＋ソケット・ガスケット3mm・中心まで', r1(SU.LT[p][0][1] + SU.S[p] + 1.5)));
+      if (SU.LT[p] && SU.S[p] !== undefined) out.push(O('FLJ', 'same', 'FLJ', '合わせフランジ', 'LT短管＋ソケット・ガスケット1.5mm・中心まで', Math.round((SU.LT[p][0][1] + SU.S[p] + 0.75) * 100) / 100));
       (SU.LT[p] || []).forEach(function (r, k) {   // フランジ面 → ラップ付短管 → ソケット → 切る管
         var key = k === 0 ? 'FLT' : 'FLT:' + p + 'x' + r[0] + ':' + p;
         out.push(O(key, k === 0 ? 'same' : 'red', 'FLT', 'フランジ', 'LT短管＋ソケット・面から', r[1] + SU.S[p]));
