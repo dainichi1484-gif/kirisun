@@ -3459,9 +3459,9 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
       <p class="ag-note">Safariのままログインすると、ホーム画面のアプリとは別のスマホとして記録されてしまいます。かならずホーム画面のアイコンから開いてログインしてください。</p>
     </div>
     <form id="agForm" hidden autocomplete="on">
-      <p class="ag-lead">配られたメールアドレスとパスワードを入れてください。</p>
-      <label for="agEmail">メールアドレス</label>
-      <input id="agEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      <p class="ag-lead">配られたIDとパスワードを入れてください。</p>
+      <label for="agEmail">ID（またはメールアドレス）</label>
+      <input id="agEmail" type="text" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
       <label for="agPass">パスワード</label>
       <input id="agPass" type="password" autocomplete="current-password" required>
       <button type="submit" class="ag-btn" id="agGo">ログイン</button>
@@ -3490,7 +3490,7 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
     document.getElementById('agInstall').hidden = mode !== 'install';
     form.hidden = mode !== 'login';
     if (text) { msg.textContent = text; msg.hidden = false; } else msg.hidden = true;
-    if (mode === 'login') { var a = load(); if (a && a.email) document.getElementById('agEmail').value = a.email; }
+    if (mode === 'login') { var a = load(); if (a && a.email) document.getElementById('agEmail').value = a.email.replace(/@example\.com$/, ''); }
   }
   function hide() { gate.hidden = true; document.documentElement.classList.remove('auth-lock'); }
   function api(path, body, token) {
@@ -3518,11 +3518,12 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
   }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var email = document.getElementById('agEmail').value.trim(), pass = document.getElementById('agPass').value, go = document.getElementById('agGo');
+    var email = document.getElementById('agEmail').value.trim().toLowerCase(), pass = document.getElementById('agPass').value, go = document.getElementById('agGo');
+    if (email && email.indexOf('@') < 0) email += '@example.com';   // メールのない人は「ID@example.com」で登録してある
     if (!navigator.onLine) { show('login', '最初のログインは、電波のあるところでしてください。'); return; }
     go.disabled = true; go.textContent = '確認しています…'; msg.hidden = true;
     api('/auth/v1/token?grant_type=password', {email: email, password: pass}).then(function (r) {
-      if (!r.ok) throw {t: 'メールアドレスかパスワードが違います。'};
+      if (!r.ok) throw {t: 'IDかパスワードが違います。'};
       return claim(r.j.access_token).then(function (c) {
         if (!c.ok) throw {t: 'ログインの確認ができませんでした。少し時間をおいて、もう一度試してください。'};
         if (c.j === 'other_device') throw {t: OTHER};
