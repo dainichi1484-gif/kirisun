@@ -3444,6 +3444,8 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
 .ag-note { margin-top: 22px; font-size: 12.5px; color: var(--ink-2, #5A626A); line-height: 1.7; }
 .ag-steps { margin: 0; padding: 16px 18px 16px 36px; background: var(--surface, #fff); border-radius: 12px; font-size: 15px; line-height: 1.9; }
 .ag-steps b { font-weight: 700; }
+.ag-link { display: block; width: 100%; margin-top: 14px; min-height: 48px; border: 1px solid var(--line, #C9CDC5); border-radius: 12px; background: var(--surface, #fff); color: inherit; font-size: 16px; font-weight: 700; }
+.ag-hint { font-size: 12px; color: var(--ink-2, #5A626A); margin: 4px 0 0; }
 </style>
 <div id="authGate" role="dialog" aria-modal="true" aria-labelledby="agTitle" hidden>
   <div class="ag-box">
@@ -3466,7 +3468,22 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
       <input id="agPass" type="password" autocomplete="current-password" required>
       <button type="submit" class="ag-btn" id="agGo">ログイン</button>
       <p class="ag-msg" id="agMsg" role="alert" hidden></p>
+      <button type="button" class="ag-link" id="agToReg">はじめての人（招待コードで登録）</button>
       <p class="ag-note">1つのIDで使えるのは1台のスマホだけです。機種変更などで使えなくなったときは、ダイニチ設備の石橋まで連絡してください。<br>一度ログインすれば、30日間は電波がなくても使えます。</p>
+    </form>
+    <form id="agReg" hidden autocomplete="on">
+      <p class="ag-lead">IDとパスワードは自分で決めてください。<br>招待コードは、石橋から届いたものを入れてください。</p>
+      <label for="agRid">ID（自分で決める）</label>
+      <input id="agRid" type="text" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      <p class="ag-hint">半角の英字と数字で3〜20文字（例：kaneko）</p>
+      <label for="agRpass">パスワード（自分で決める）</label>
+      <input id="agRpass" type="password" autocomplete="new-password" required>
+      <p class="ag-hint">6文字以上。忘れないように控えておいてください</p>
+      <label for="agRcode">招待コード</label>
+      <input id="agRcode" type="text" inputmode="numeric" autocomplete="off" required placeholder="例：01-2345">
+      <button type="submit" class="ag-btn" id="agRgo">登録して使いはじめる</button>
+      <p class="ag-msg" id="agRmsg" role="alert" hidden></p>
+      <button type="button" class="ag-link" id="agToLogin">登録済みの人はこちら（ログイン）</button>
     </form>
   </div>
 </div>
@@ -3475,6 +3492,8 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
   var SB_URL = 'https://xbkiavluwlmkrbvjqfsu.supabase.co', SB_KEY = 'sb_publishable_CHZ8cK5UoyK_n2LrHuXwDw_U_sZW29r';
   var KEY = 'kirisun-auth-v1', DEV = 'kirisun-device-v1', DAYS = 30 * 24 * 3600 * 1000;
   var gate = document.getElementById('authGate'), form = document.getElementById('agForm'), msg = document.getElementById('agMsg');
+  function idMail(id) { return 'dainichi1484+' + id.toLowerCase() + '@gmail.com'; }   // メールのない人はIDから作った住所で登録（メールは送られない）
+  function idOf(m) { var x = /^dainichi1484\+(.+)@gmail\.com$/.exec(m || ''); return x ? x[1] : (m || ''); }
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
   function dev() {
@@ -3489,8 +3508,9 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
     gate.hidden = false; document.documentElement.classList.add('auth-lock');
     document.getElementById('agInstall').hidden = mode !== 'install';
     form.hidden = mode !== 'login';
+    document.getElementById('agReg').hidden = mode !== 'reg';
     if (text) { msg.textContent = text; msg.hidden = false; } else msg.hidden = true;
-    if (mode === 'login') { var a = load(); if (a && a.email) document.getElementById('agEmail').value = a.email.replace(/@example\.com$/, ''); }
+    if (mode === 'login') { var a = load(); if (a && a.email) document.getElementById('agEmail').value = idOf(a.email); }
   }
   function hide() { gate.hidden = true; document.documentElement.classList.remove('auth-lock'); }
   function api(path, body, token) {
@@ -3519,7 +3539,7 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var email = document.getElementById('agEmail').value.trim().toLowerCase(), pass = document.getElementById('agPass').value, go = document.getElementById('agGo');
-    if (email && email.indexOf('@') < 0) email += '@example.com';   // メールのない人は「ID@example.com」で登録してある
+    if (email && email.indexOf('@') < 0) email = idMail(email);
     if (!navigator.onLine) { show('login', '最初のログインは、電波のあるところでしてください。'); return; }
     go.disabled = true; go.textContent = '確認しています…'; msg.hidden = true;
     api('/auth/v1/token?grant_type=password', {email: email, password: pass}).then(function (r) {
@@ -3535,6 +3555,38 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
     }).catch(function (x) {
       show('login', (x && x.t) || '通信がうまくいきませんでした。電波のあるところで、もう一度試してください。');
     }).then(function () { go.disabled = false; go.textContent = 'ログイン'; });
+  });
+  document.getElementById('agToReg').addEventListener('click', function () { show('reg'); document.getElementById('agRmsg').hidden = true; });
+  document.getElementById('agToLogin').addEventListener('click', function () { show('login'); });
+  document.getElementById('agReg').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var id = document.getElementById('agRid').value.trim().toLowerCase(), pass = document.getElementById('agRpass').value,
+        code = document.getElementById('agRcode').value.replace(/[^0-9]/g, ''), go = document.getElementById('agRgo'), m = document.getElementById('agRmsg');
+    function err(t) { m.textContent = t; m.hidden = false; }
+    if (!/^[a-z0-9]{3,20}$/.test(id)) { err('IDは半角の英字と数字で3〜20文字にしてください。'); return; }
+    if (pass.length < 6) { err('パスワードは6文字以上にしてください。'); return; }
+    if (code.length !== 6) { err('招待コードは「01-2345」のような形です。もう一度確かめてください。'); return; }
+    if (!navigator.onLine) { err('登録は、電波のあるところでしてください。'); return; }
+    go.disabled = true; go.textContent = '登録しています…'; m.hidden = true;
+    var email = idMail(id);
+    api('/auth/v1/signup', {email: email, password: pass, data: {invite: code}}).then(function (r) {
+      if (!r.ok) {
+        var t = JSON.stringify(r.j || {});
+        if (/already|exists|registered/i.test(t)) throw {t: 'そのIDはもう使われています。別のIDにしてください。'};
+        if (/password/i.test(t) && r.status === 422) throw {t: 'パスワードが短すぎるか、簡単すぎます。別のパスワードにしてください。'};
+        if (r.status === 500 || /database|invite/i.test(t)) throw {t: '招待コードが違うか、もう使われています。石橋に確かめてください。'};
+        throw {t: '登録できませんでした。少し時間をおいて、もう一度試してください。'};
+      }
+      var tok = r.j && (r.j.access_token || (r.j.session && r.j.session.access_token)), rt = r.j && (r.j.refresh_token || (r.j.session && r.j.session.refresh_token));
+      if (!tok) throw {t: '登録はできましたが、ログインの確認ができませんでした。「登録済みの人はこちら」からログインしてください。'};
+      return claim(tok).then(function (c) {
+        if (!c.ok || c.j !== 'ok') throw {t: c.j === 'other_device' ? OTHER : 'ログインの確認ができませんでした。'};
+        save({email: email, rt: rt, until: Date.now() + DAYS});
+        document.getElementById('agRpass').value = '';
+        hide();
+      });
+    }).catch(function (x) { err((x && x.t) || '通信がうまくいきませんでした。電波のあるところで、もう一度試してください。'); })
+      .then(function () { go.disabled = false; go.textContent = '登録して使いはじめる'; });
   });
   var a = load();
   if (a && a.rt && a.until > Date.now()) { hide(); check(a); }
