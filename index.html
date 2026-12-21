@@ -351,6 +351,7 @@ tr.muted th, tr.muted td { color: var(--ink-2); }
 .ch-sum-bad { color: var(--danger); margin-left: 6px; }
 .cf-bad { fill: none; stroke: var(--danger); stroke-width: 10; stroke-dasharray: 8 5; }
 .cf-cut.bad { fill: var(--danger); }
+.cf-min { font-size: 11.5px; fill: var(--ink-2); font-weight: 600; } .cf-min.bad { fill: var(--danger); font-weight: 700; }
 .cf-sz { cursor: pointer; } .cf-sz rect { fill: var(--ink); } .cf-sz rect.cf-szhit { fill: transparent; }
 .sz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .szc { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; min-height: 64px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
@@ -1920,6 +1921,11 @@ button.fd-row:active { background: var(--surface-2); }
       var canc = -nx > 0.6 ? 'start' : (-nx < -0.6 ? 'end' : 'middle'), cty = cy + (-ny < -0.6 ? 0 : (-ny > 0.6 ? 11 : 4));
       if (!g.direct) top += '<text class="cf-cut' + (g.err ? ' bad' : '') + '" x="' + cx.toFixed(1) + '" y="' + cty.toFixed(1) + '" text-anchor="' + canc + '">' + ct + '</text>';
       var c0 = canc === 'start' ? cx : (canc === 'end' ? cx - cw : cx - cw / 2); if (!g.direct) { xs.push(c0, c0 + cw); ys.push(cty - 13, cty + 4); }
+      if (!g.direct && g.minCut !== undefined) {   // 最低カット寸法を切り寸の下に小さく
+        var mt = '最低カット ' + fmt(g.minCut) + (g.warn ? ' ⚠短い' : ''), my = cty + 15, mw = mt.length * 7.5, m0 = canc === 'start' ? cx : (canc === 'end' ? cx - mw : cx - mw / 2);
+        top += '<text class="cf-min' + (g.warn ? ' bad' : '') + '" x="' + cx.toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="' + canc + '">' + mt + '</text>';
+        xs.push(m0, m0 + mw); ys.push(my - 11, my + 3);
+      }
       top += '<path class="cf-phit" d="M' + P(a.x + ux * 26, a.y + uy * 26) + 'L' + P(b.x - ux * 26, b.y - uy * 26) + '" data-cpipe="' + i + '"><title>' + chNo(i) + 'の管の寸法を入れる</title></path>';
       if (showPill) [['a', pa, g.A, g.ra], ['b', pb, g.B, g.rb]].forEach(function (e) {   // 測る場所の切り替え（芯・先・外・内）
         var many = e[2] && e[2].refs && e[2].refs.length > 1, qx = e[1][0] + nx * (OFF + 15), qy = e[1][1] + ny * (OFF + 15);
