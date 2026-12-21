@@ -885,6 +885,7 @@ button.fd-row:active { background: var(--surface-2); }
     KL90: {13: 27, 20: 34, 25: 42, 30: 52, 40: 63, 50: 70, 60: 64},      // 片ソケット90°エルボ 90SE（受口側）
     KL45: {13: 15, 20: 18, 25: 22, 30: 27, 40: 31, 50: 35, 60: 45},      // 片ソケット45°エルボ 45SE（受口側）
     WE: {13: 27, 20: 34, 25: 42},
+    WSV: {13: [['h', 32]], 20: [['q', 35], ['h', 33]], 25: [['1', 38], ['q', 41], ['h', 39]]}, // 水栓ソケット：ねじの口の面から管端まで
     WEV: {13: [['h', 27], ['hs', 27]], 20: [['h', 34], ['q', 34], ['hs', 28], ['qs', 33]], 25: [['1', 42]]}, // 水栓エルボ（ねじ ½=13・¾=20・1=25、s＝ショート）                                          // 水栓エルボ 13×½, 20×½・¾, 25×1
     KL90L1: {13: 120, 20: 127, 25: 135, 30: 241, 40: 252, 50: 259, 60: 251}, // 片ソケット90°エルボ 芯から短管の先まで L1
     KL45L1: {13: 113, 20: 116, 25: 120, 30: 216, 40: 220, 50: 224, 60: 232}, // 片ソケット45°エルボ L1
@@ -922,7 +923,7 @@ button.fd-row:active { background: var(--surface-2); }
   };
 
   var WE_TH = {h: ['½', '13'], q: ['¾', '20'], '1': ['1', '25'], hs: ['½', '13'], qs: ['¾', '20']};
-  function weCode(key, p) { var m = String(key).split(':'); return m.length === 3 && m[0] === 'WE' ? m[1].split('x')[1] : (SU.WEV[p] ? SU.WEV[p][0][0] : 'h'); }
+  function weCode(key, p) { var m = String(key).split(':'), pre = m[0] === 'WS' || key === 'WS' ? 'WS' : 'WE', L = pre === 'WS' ? SU.WSV : SU.WEV; return m.length === 3 ? m[1].split('x')[1] : (L[p] ? L[p][0][0] : 'h'); }
   function O(key, grp, icon, name, sub, v, other, port) {
     return {key: key, grp: grp, icon: icon, name: name, sub: sub || '', v: v, other: other || '', port: port || ''};
   }
@@ -981,6 +982,10 @@ button.fd-row:active { background: var(--surface-2); }
       }
       if (SU.KL90[p] !== undefined) out.push(O('KL90', 'same', 'KL', '片ソケット90°エルボ', '', SU.KL90[p]));
       if (SU.KL45[p] !== undefined) out.push(O('KL45', 'same', 'KL45', '片ソケット45°エルボ', '', SU.KL45[p]));
+      if (SU.WSV[p]) SU.WSV[p].forEach(function (w, k) {
+        var th = WE_TH[w[0]];
+        out.push(O(k === 0 ? 'WS' : 'WS:' + p + 'x' + w[0] + ':' + p, k === 0 ? 'same' : 'red', 'WS', '水栓ソケット', p + 'Su×' + th[0] + '（Rp' + th[0] + '・' + th[1] + '）・ねじ口の面から', w[1]));
+      });
       if (SU.WEV[p]) SU.WEV[p].forEach(function (w, k) {
         var sh = /s$/.test(w[0]), th = WE_TH[w[0]];
         out.push(O(k === 0 ? 'WE' : 'WE:' + p + 'x' + w[0] + ':' + p, k === 0 ? 'same' : 'red', 'WE', sh ? '水栓エルボショート' : '水栓エルボ', p + 'Su×' + th[0] + '（Rp' + th[0] + '・' + th[1] + '）' + (sh ? '・座付も同じ' : ''), w[1]));
@@ -1113,12 +1118,13 @@ button.fd-row:active { background: var(--surface-2); }
     if (pre === 'RKL') return 'KL90';
     if (pre === 'FLT') return 'FLT';
     if (pre === 'WE') return 'WE';
+    if (pre === 'WS') return 'WS';
     return key;
   }
   function vlOf(sysKey, p, key) {
     var m = key.split(':');
     if (key === 'FLT' && SU.LT[p]) return p + '×' + SU.LT[p][0][0] + 'B';
-    if (sysKey === 'su' && (key === 'WE' || m[0] === 'WE')) { var wc = weCode(key, p); return p + '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' ショート' : ''); }
+    if (sysKey === 'su' && (key === 'WE' || m[0] === 'WE' || key === 'WS' || m[0] === 'WS')) { var wc = weCode(key, p); return p + '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' ショート' : ''); }
     if (m.length < 3) return sizeLabel(sysKey, p);
     var ab = m[1].split('x');
     if (sysKey === 'steel' && m[0] === 'RT') return ab[0] + '×' + ab[0] + '×' + ab[1];
@@ -1210,6 +1216,10 @@ button.fd-row:active { background: var(--surface-2); }
         body = [['M7 0L1.5 0', 36], ['M-1.5 0L-7 0', 36], ['M17 0L7 0', wS + 8], ['M-7 0L-17 0', wO + 8]];
         extra = '<path d="M0 -15L0 15" class="g-edge"/>';
         len = 17; others = [[-17, 0]]; break;
+      case 'WS':     // 水栓ソケット：原点がねじ口の面。反対側から管が入る
+        body = [['M22 0L0 0', wS + 8]];
+        extra = '<path d="M3 -9L3 9M7 -9L7 9M11 -9L11 9" class="g-edge"/><path d="M0 -12L0 12" class="g-edge"/>';
+        len = 22; break;
       case 'FL':     // ねじ込みフランジ：原点がフランジ面。板＋管をねじ込むボス
         body = [['M5 0L0 0', 36], ['M15 0L5 0', wS + 8]];
         extra = '<path d="M0 -10L0 10" class="g-edge"/>';
@@ -1329,7 +1339,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   // 継手のもう一方の口の径（同径なら切る管と同じ）
   function otherSizeOf(o) {
-    var p = size(); if (!o || o.icon === 'FLT' || o.icon === 'WE') return p;
+    var p = size(); if (!o || o.icon === 'FLT' || o.icon === 'WE' || o.icon === 'WS') return p;
     var m = o.key.split(':'); if (m.length < 3) return p;
     var ab = m[1].split('x').map(Number);
     return ab[0] === p ? ab[1] : ab[0];
@@ -1510,7 +1520,7 @@ button.fd-row:active { background: var(--surface-2); }
   function chOpts(p) { return optionsFor(st.sys, p).filter(function (o) { return o.key !== 'manual'; }); }
   function chFind(p, key) { return chOpts(p).filter(function (o) { return o.key === key; })[0]; }
   function chZ(p, key) { var o = chFind(p, key); return o ? o.v : NaN; }
-  var CH_END = /^(KL90|KL45|IL45|WE|FL|FLT|none|manual)$/;
+  var CH_END = /^(KL90|KL45|IL45|WE|WS|FL|FLT|none|manual)$/;
   // 管が入ってくる口（key）に対して、反対側に管をつなげる口の候補 {key, size, label}
   function partners(p, key) {
     var out = [], m = key.split(':');
@@ -1518,7 +1528,7 @@ button.fd-row:active { background: var(--surface-2); }
     if (m.length === 3) {
       var pre = m[0], ab = m[1].split('x'), port = m[2], a = Number(ab[0]), b = Number(ab[1]);
       if (pre === 'RKL' || pre === 'RKL45') { out.push({key: 'SPIG', size: a, label: '差口で直結', direct: true}); return out; }
-      if (pre === 'FLT' || pre === 'WE') return out;
+      if (pre === 'FLT' || pre === 'WE' || pre === 'WS') return out;
       if (/^\d+$/.test(port)) { var oth = Number(port) === a ? b : a; add(pre + ':' + m[1] + ':' + oth, oth); return out; }
       if (pre === 'RT' || pre === 'RDT') {
         if (port === 'run') { add(key, a, 'まっすぐ'); add(pre + ':' + m[1] + ':br', b, '枝へ'); }
@@ -1598,7 +1608,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chVar(x, p) {   // 同じ形の中での、反対側（枝・主管・相手）の径
     var m = x.key.split(':');
-    if (st.sys === 'su' && (x.key === 'WE' || m[0] === 'WE')) { var wc = weCode(x.key, p); return '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' 短' : ''); }
+    if (st.sys === 'su' && (x.key === 'WE' || m[0] === 'WE' || x.key === 'WS' || m[0] === 'WS')) { var wc = weCode(x.key, p); return '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' 短' : ''); }
     if (m.length < 3) return sizeLabel(st.sys, p) + (x.key === 'FLT' && SU.LT[p] ? '×' + SU.LT[p][0][0] + 'B' : '');
     var ab = m[1].split('x'), pt = m[2];
     if (m[0] === 'FLT') return ab[0] + '×' + ab[1] + 'B';
@@ -1608,6 +1618,7 @@ button.fd-row:active { background: var(--surface-2); }
   function chVarTitle(o) {
     if (o.icon === 'FLT') return 'フランジ';
     if (o.icon === 'WE') return 'ねじの径（短＝ショート）';
+    if (o.icon === 'WS') return 'ねじの径';
     if (/^(Tbr|DTbr|Yb|LTb)$/.test(o.fam)) return '主管の径';
     if (/^(Trun|DTrun|Ys|Yl|LTl|LTs)$/.test(o.fam)) return '枝の径';
     if (/^(KL90|KL45)$/.test(o.fam)) return '差口の径';
@@ -1936,7 +1947,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chFamN(k) { var f = famOf(k); return f === 'IN' ? 'S' : f; }   // 径違いソケット・インクリーザ・レジューサはソケットの仲間
   function chOtherSz(a, key) {   // 径違い継手の反対側（図にない側）の径
-    var m = String(key).split(':'); if (m.length < 3 || m[0] === 'WE' || m[0] === 'FLT') return a;
+    var m = String(key).split(':'); if (m.length < 3 || m[0] === 'WE' || m[0] === 'WS' || m[0] === 'FLT') return a;
     var ab = m[1].split('x').map(Number), port = m[2];
     if (/^\d+$/.test(port)) return Number(port) === ab[0] ? ab[1] : ab[0];
     if (port === 'br') return ab[0];
@@ -2508,7 +2519,7 @@ button.fd-row:active { background: var(--surface-2); }
   // その端で寸法を当てる管（継手で曲がった先の管）の角度と径
   function otherPipe(w) {
     var o = getOpt(w), p = size();
-    if (!o || o.icon === 'none' || o.icon === 'manual' || o.icon === 'S' || o.icon === 'SS' || o.icon === 'WE' || o.icon === 'FL' || o.icon === 'FLT') return null;
+    if (!o || o.icon === 'none' || o.icon === 'manual' || o.icon === 'S' || o.icon === 'SS' || o.icon === 'WE' || o.icon === 'WS' || o.icon === 'FL' || o.icon === 'FLT') return null;
     var ang = (o.icon === 'L45' || o.icon === 'Y45' || o.icon === 'KL45' || o.icon === 'IL45') ? 45 : 90, z = p, m = o.key.split(':');
     if (m.length === 3) {
       var ab = m[1].split('x').map(Number), port = m[2];
@@ -2617,6 +2628,7 @@ button.fd-row:active { background: var(--surface-2); }
   function insWord(k) { return k === 'steel' ? 'ねじ込み' : '差込'; }
   function fdDims(k, p, o) {
     if (o.icon === 'FL') return {kind: 'fl', z: o.v, ins: STEEL.screw[p], T: FL_T[p]};
+    if (o.icon === 'WS') return {kind: 'ws', z: o.v, ins: SU.INS[p], a: o.v + SU.INS[p]};
     if (o.icon === 'FLT') {
       var m = o.key.split(':'), b = m.length === 3 ? m[1].split('x')[1] : SU.LT[p][0][0], row = (SU.LT[p] || []).filter(function (r) { return r[0] === b; })[0];
       return {kind: 'flt', z: o.v, a: row ? row[1] : null, s: SU.S[p], b: b};
@@ -2640,7 +2652,7 @@ button.fd-row:active { background: var(--surface-2); }
       }
       var d = fdDims(k, p, o);
       h += '<button type="button" class="fd-row" data-fw="' + w + '" aria-label="端' + W + 'の' + esc(o.name) + 'の寸法をくわしく">' + iconSvg(o, 'fd-ic') + nm +
-        (d.kind === 'fl' || d.kind === 'flt' ? '<span class="fd-n wide">フランジ面から <em>' + esc(fmt(d.z)) + '</em></span>' : fdCell(d.face) + fdCell(d.z, 'z') + fdCell(d.ins)) +
+        (d.kind === 'fl' || d.kind === 'flt' || d.kind === 'ws' ? '<span class="fd-n wide">' + (d.kind === 'ws' ? 'ねじ口の面から' : 'フランジ面から') + ' <em>' + esc(fmt(d.z)) + '</em></span>' : fdCell(d.face) + fdCell(d.z, 'z') + fdCell(d.ins)) +
         '<span class="fd-go" aria-hidden="true">›</span></button>';
     });
     $('fdims').innerHTML = h;
@@ -2675,6 +2687,9 @@ button.fd-row:active { background: var(--surface-2); }
     } else if (d.kind === 'fl') {
       h += '<dl class="fd-three">' + fdCard('フランジ面から管端', d.z, 1) + fdCard('フランジ全長 T', d.T) + fdCard('ねじ込み', d.ins) + '</dl>';
       h += '<div class="fd-how"><p>管の端はフランジ面から <span class="num">' + fmt(d.z) + '</span>mm 奥（T ' + fmt(d.T) + ' − ねじ込み ' + fmt(d.ins) + '）。</p><p><b>フランジ面から測ったら</b>　切り＝面からの寸法 − <span class="num">' + fmt(d.z) + '</span> − 相手の引き</p></div>';
+    } else if (d.kind === 'ws') {
+      h += '<dl class="fd-three">' + fdCard('ねじ口の面から管端', d.z, 1) + fdCard('全長 a', d.a) + fdCard(wd + '（受口側）', d.ins) + '</dl>';
+      h += '<div class="fd-how"><p>まっすぐの水栓ソケットです。管の端は、ねじ口の面から <span class="num">' + fmt(d.z) + '</span>mm 奥（全長 ' + fmt(d.a) + ' − ' + wd + ' ' + fmt(d.ins) + '）。</p><p><b>ねじ口の面から測ったら</b>　切り＝面からの寸法 − <span class="num">' + fmt(d.z) + '</span> − 相手の引き</p></div>';
     } else if (d.kind === 'flt') {
       h += '<dl class="fd-three">' + fdCard('フランジ面から管端', d.z, 1) + fdCard('ラップ付短管 a', d.a) + fdCard('ソケット z', d.s) + '</dl>';
       h += '<div class="fd-how"><p>フランジ（' + esc(d.b) + 'B）＋ラップ付短管＋ソケットで、切る管につなぐ形です（短管は切らない場合）。</p><p><b>フランジ面から測ったら</b>　切り＝面からの寸法 − <span class="num">' + fmt(d.z) + '</span> − 相手の引き</p></div>';
@@ -2690,7 +2705,7 @@ button.fd-row:active { background: var(--surface-2); }
       });
     });
     if (rows.length > 1) {
-      var fl = d.kind === 'fl' || d.kind === 'flt';
+      var fl = d.kind === 'fl' || d.kind === 'flt' || d.kind === 'ws';
       h += '<h4 class="fd-h">ほかのサイズ</h4><table class="fd-tbl"><thead><tr><th>呼び</th>' + (fl ? '<th>面から管端</th>' : '<th>芯〜面</th><th>引き</th><th>' + wd + '</th>') + '</tr></thead><tbody>';
       rows.forEach(function (r) {
         var dd = fdDims(k, r.s, r.o), on = r.s === p && r.o.key === o.key;
