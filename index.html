@@ -1899,7 +1899,7 @@ button.fd-row:active { background: var(--surface-2); }
       // 寸法の文字（寸法線の外側）と切り寸（反対側）
       var nm = chMeasNameG(g), txt = chNo(i) + ' ' + (isNaN(g.m) ? nm + ' ?' : fmt(g.m) + (nm === '芯々' ? '' : ' ' + nm));
       if (g.direct) txt += g.err ? ' ⚠合わない' : (g.cutOk ? (g.cut ? ' カット' + fmt(g.cut) : ' 切らない') : '');
-      var showPill = true, lo = showPill ? 36 : 11;
+      var showPill = i === chActive || l >= 150, lo = showPill ? 36 : 11;
       var mx = (da[0] + db[0]) / 2 + nx * lo, my = (da[1] + db[1]) / 2 + ny * lo, w = txt.length * 9;
       var anc = nx > 0.6 ? 'start' : (nx < -0.6 ? 'end' : 'middle'), ty = my + (ny < -0.6 ? 0 : (ny > 0.6 ? 12 : 5));
       top += '<text class="cf-lb' + on + '" x="' + mx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anc + '" data-cpipe="' + i + '">' + esc(txt) + '</text>';
@@ -2142,7 +2142,7 @@ button.fd-row:active { background: var(--surface-2); }
         var g = R.segs[i];
         h += '<li class="ch-p"><span class="ch-bar" aria-hidden="true"></span><div class="ch-pc">' +
           '<div class="ch-row"><span class="ch-sz">' + (i + 1) + '　管 ' + esc(sizeLabel(st.sys, g.size)) + '</span><label class="ch-cc"><span id="chMl' + i + '">' + chMeasNameG(g) + '</span><input inputmode="decimal" autocomplete="off" enterkeyhint="done" data-cseg="' + i + '" value="' + esc(c.segs[i]) + '" placeholder="入れる" aria-labelledby="chMl' + i + '"><span>mm</span></label></div>' +
-          '<div class="ch-refs">' + (g.offOk ? '<button type="button" class="ch-ref" data-cmode="' + i + '" aria-label="入れ方：' + (g.mode === 'off' ? '離れ' : '芯々') + '。タップで切り替え">入れ方<b>' + (g.mode === 'off' ? '離れ（45°振り）' : '斜めの芯々') + ' ⇄</b></button>' : '') + '</div>' +
+          '<div class="ch-refs">' + (g.offOk ? '<button type="button" class="ch-ref" data-cmode="' + i + '" aria-label="入れ方：' + (g.mode === 'off' ? '離れ' : '芯々') + '。タップで切り替え">入れ方<b>' + (g.mode === 'off' ? '離れ（45°振り）' : '斜めの芯々') + ' ⇄</b></button>' : '') + chRefBtn(i, 'a', g) + chRefBtn(i, 'b', g) + '</div>' +
           '<div class="ch-res" id="chRes' + i + '" aria-live="polite">' + chResHtml(g) + '</div></div></li>';
       }
     });
