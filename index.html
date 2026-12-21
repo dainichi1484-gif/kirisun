@@ -343,7 +343,7 @@ tr.muted th, tr.muted td { color: var(--ink-2); }
 .cf-ref.on { stroke: var(--focus); }
 .cf-phit { stroke: transparent; stroke-width: 24; fill: none; cursor: pointer; }
 .ch-p { scroll-margin-top: 42vh; }
-.ch-p .ch-row, .ch-p .ch-refs { display: none; }   /* 寸法は図の管をタップして入れる */
+#chain > .ch-p { display: none !important; }   /* 管の行は出さない：寸法は図の管をタップして入れる。切り寸も図に出る */
 .ch-p.bad .ch-bar { background: repeating-linear-gradient(180deg, var(--danger) 0 10px, var(--surface) 10px 16px); box-shadow: inset 2px 0 0 var(--danger), inset -2px 0 0 var(--danger); }
 .ch-p.bad .ch-cc input { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 .ch-err { display: inline-flex; align-items: center; gap: 4px; font-size: 15px !important; font-weight: 700; color: var(--danger) !important; }
@@ -1847,7 +1847,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chTotHtml(c, R, j) {
     var t = R.tot && R.tot[j], bad = t && t.diff !== undefined && Math.abs(t.diff) >= 0.05;
-    return '<div class="ch-tot"><span>通し寸法（' + chNo(j - 1) + '＋' + chNo(j) + '）</span><label><input inputmode="decimal" autocomplete="off" enterkeyhint="done" data-ctot="' + j + '" value="' + esc(c.nodes[j].tot || '') + '" placeholder="前後の継手の間" aria-label="通し寸法（' + chNo(j - 1) + 'と' + chNo(j) + 'の合計）"><span>mm</span></label>' +
+    return '<div class="ch-tot"><span>通し寸法（' + chNo(j - 1) + '＋' + chNo(j) + '）</span><label><input inputmode="decimal" autocomplete="off" enterkeyhint="done" data-ctot="' + j + '" value="' + esc(c.nodes[j].tot || '') + '" placeholder="全体" aria-label="通し寸法（' + chNo(j - 1) + 'と' + chNo(j) + 'の合計）"><span>mm</span></label>' +
       '<small id="chTotM' + j + '"' + (bad ? ' class="bad"' : '') + '>' + esc(chTotMsg(c, R, j)) + '</small></div>';
   }
   function chResHtml(g) {
