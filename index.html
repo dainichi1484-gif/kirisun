@@ -343,6 +343,7 @@ tr.muted th, tr.muted td { color: var(--ink-2); }
 .cf-ref.on { stroke: var(--focus); }
 .cf-phit { stroke: transparent; stroke-width: 24; fill: none; cursor: pointer; }
 .ch-p { scroll-margin-top: 42vh; }
+.ch-p .ch-row, .ch-p .ch-refs { display: none; }   /* 寸法は図の管をタップして入れる */
 .ch-p.bad .ch-bar { background: repeating-linear-gradient(180deg, var(--danger) 0 10px, var(--surface) 10px 16px); box-shadow: inset 2px 0 0 var(--danger), inset -2px 0 0 var(--danger); }
 .ch-p.bad .ch-cc input { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 .ch-err { display: inline-flex; align-items: center; gap: 4px; font-size: 15px !important; font-weight: 700; color: var(--danger) !important; }
@@ -1855,7 +1856,7 @@ button.fd-row:active { background: var(--surface-2); }
       ((g.ra !== 'c' || g.rb !== 'c') ? '<span class="ch-cv">芯々に直すと ' + fmt(g.cc) + '</span>' : ''));
     if (g.err) return '<span class="ch-err">⚠ 合いません</span><b>' + (g.len > 0 ? '<s>' + fmt(g.len) + '</s>' : '—') + '</b><small>' + esc(g.err) + '</small>' + conv + (g.alt || '');
     return '<span>切り</span><b>' + (g.ok ? fmt(g.len) : '—') + '</b><small>' +
-      (isNaN(g.m) ? '寸法を入れてください' : (g.auto ? '通し寸法の残り ' + fmt(g.m) + '　' : '') + fmt(g.cc) + ' − ' + term(g.A.z) + ' − ' + term(g.B.z)) + '</small>' + conv + chMinTxt(g);
+      (isNaN(g.m) ? '図の管をタップして寸法を入れてください' : (g.auto ? '通し寸法の残り ' + fmt(g.m) + '　' : '') + fmt(g.cc) + ' − ' + term(g.A.z) + ' − ' + term(g.B.z)) + '</small>' + conv + chMinTxt(g);
   }
   var chActive = -1, chLast = -1;
   function chTarget() {   // 電卓の数字を入れる管：最後に触った管 → 空いている管 → 1本目
