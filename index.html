@@ -1909,11 +1909,29 @@ button.fd-row:active { background: var(--surface-2); }
       if (g.rb !== 'c') top += '<circle class="cf-ref' + on + '" cx="' + pb[0].toFixed(1) + '" cy="' + pb[1].toFixed(1) + '" r="3"/>';
       // 寸法の文字（寸法線の外側）と切り寸（反対側）
       var nm = chMeasNameG(g), txt = chNo(i) + ' ' + (isNaN(g.m) ? nm + ' ?' : fmt(g.m) + (nm === '芯々' ? '' : ' ' + nm));
+      if (g.offOk) txt = chNo(i) + ' 斜め ' + (g.mode === 'off' ? (isNaN(g.cc) ? '?' : fmt(g.cc)) : (isNaN(g.m) ? '?' : fmt(g.m)));
       if (g.direct) txt += g.err ? ' ⚠合わない' : (g.cutOk ? (g.cut ? ' カット' + fmt(g.cut) : ' 切らない') : '');
       var showPill = i === chActive || l >= 150, lo = showPill ? 36 : 11;
       var mx = (da[0] + db[0]) / 2 + nx * lo, my = (da[1] + db[1]) / 2 + ny * lo, w = txt.length * 9;
       var anc = nx > 0.6 ? 'start' : (nx < -0.6 ? 'end' : 'middle'), ty = my + (ny < -0.6 ? 0 : (ny > 0.6 ? 12 : 5));
-      top += '<text class="cf-lb' + on + '" x="' + mx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anc + '" data-cpipe="' + i + '">' + esc(txt) + '</text>';
+      top += '<text class="cf-lb' + on + '" x="' + mx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anc + '" data-cpipe="' + i + '"' + (g.offOk ? ' data-cmset="cc"' : '') + '>' + esc(txt) + '</text>';
+      if (g.offOk) {   // 45°振り：離れ（直角の寸法）も描く
+        var dvx, dvy;
+        if (i > 0) { dvx = a.x - geo[i - 1].x; dvy = a.y - geo[i - 1].y; }
+        else if (i + 2 < geo.length) { dvx = geo[i + 2].x - b.x; dvy = geo[i + 2].y - b.y; }
+        else { dvx = ux * Math.SQRT1_2 + uy * Math.SQRT1_2; dvy = uy * Math.SQRT1_2 - ux * Math.SQRT1_2; }
+        var dl = Math.sqrt(dvx * dvx + dvy * dvy) || 1; dvx /= dl; dvy /= dl;
+        var pr = dx * dvx + dy * dvy, kx = a.x + dvx * pr, ky = a.y + dvy * pr;   // 直角の角
+        var ox = b.x - kx, oy = b.y - ky, ol = Math.sqrt(ox * ox + oy * oy) || 1;
+        top += '<path class="cf-ext' + on + '" stroke-dasharray="4 4" d="M' + pt(a.x, a.y) + 'L' + pt(kx, ky) + '"/>';
+        var t1x = -dvx * 4 + ox / ol * 4, t1y = -dvy * 4 + oy / ol * 4;
+        top += '<path class="cf-dim' + on + '" d="M' + P(kx, ky) + 'L' + P(b.x, b.y) + 'M' + P(kx - t1x, ky - t1y) + 'L' + P(kx + t1x, ky + t1y) + 'M' + P(b.x - t1x, b.y - t1y) + 'L' + P(b.x + t1x, b.y + t1y) + '"/>';
+        var offV = g.mode === 'off' ? g.m : (isNaN(g.cc) ? NaN : g.cc / Math.SQRT2);
+        var otx = '離れ ' + (isNaN(offV) ? '?' : fmt(offV)), olx = (kx + b.x) / 2 + dvx * 16, oly = (ky + b.y) / 2 + dvy * 16;
+        var oanc = dvx > 0.6 ? 'start' : (dvx < -0.6 ? 'end' : 'middle'), oty = oly + (dvy < -0.6 ? 0 : (dvy > 0.6 ? 12 : 5)), ow = otx.length * 9;
+        top += '<text class="cf-lb' + on + '" x="' + olx.toFixed(1) + '" y="' + oty.toFixed(1) + '" text-anchor="' + oanc + '" data-cpipe="' + i + '" data-cmset="off">' + esc(otx) + '</text>';
+        var ox0 = oanc === 'start' ? olx : (oanc === 'end' ? olx - ow : olx - ow / 2); xs.push(ox0, ox0 + ow, kx); ys.push(oty - 14, oty + 4, ky);
+      }
       var x0 = anc === 'start' ? mx : (anc === 'end' ? mx - w : mx - w / 2); xs.push(x0, x0 + w); ys.push(ty - 14, ty + 4);
       var cOff = 18;
       if (!g.direct) {   // 管の太さ（呼び径）の札
@@ -2183,8 +2201,8 @@ button.fd-row:active { background: var(--surface-2); }
     if (chEdI < 0) return;
     var g = (R || chSegs(chain())).segs[chEdI];
     if (!g || (g.direct && g.L1 === undefined)) { chEdClose(); return; }
-    $('chEdL').textContent = chNo(chEdI) + ' ' + chMeasNameG(g);
-    $('chEdRefs').innerHTML = (g.offOk ? '<button type="button" class="ch-ref" data-cmode="' + chEdI + '">入れ方<b>' + (g.mode === 'off' ? '離れ（45°振り）' : '斜めの芯々') + ' ⇄</b></button>' : '') + chRefBtn(chEdI, 'a', g) + chRefBtn(chEdI, 'b', g) +
+    $('chEdL').textContent = chNo(chEdI) + ' ' + (g.offOk ? (g.mode === 'off' ? '離れ' : '斜めの芯々') : chMeasNameG(g));
+    $('chEdRefs').innerHTML = chRefBtn(chEdI, 'a', g) + chRefBtn(chEdI, 'b', g) +
       (g.direct ? '' : '<button type="button" class="ch-ref" data-cins="' + chEdI + '">＋<b>途中に継手</b></button>');
     $('chEdRes').innerHTML = g.direct ? chDirHtml(g) : (g.err ? '<span class="ch-err">⚠ 合いません</span><span>' + esc(g.err) + '</span>' + (g.alt || '') : '切り <b>' + (g.ok ? fmt(g.len) : '—') + '</b>' + (g.ok ? '<span>' + fmt(g.cc) + ' − ' + term(g.A.z) + ' − ' + term(g.B.z) + '</span>' : '') + chMinTxt(g));
   }
@@ -2198,6 +2216,15 @@ button.fd-row:active { background: var(--surface-2); }
     var info = side === 'a' ? g.A : g.B, k = side === 'a' ? 0 : 1, cur = c.refs[si][k];
     c.refs[si][k] = info.refs[(info.refs.indexOf(cur) + 1) % info.refs.length];
     chSave(); renderChain();
+  }
+  function chSetMode(si, mode) {   // 斜めの芯々⇔離れ：今の寸法を換算して入れ方を変える
+    var c = chain(), R = chSegs(c), g = R.segs[si]; if (!g || !g.offOk) return;
+    if ((c.modes[si] || 'cc') === mode) return;
+    var ra = c.refs[si][0], rb = c.refs[si][1];
+    if (mode === 'off') { if (g.A.refsOff.indexOf(ra) < 0) ra = 'c'; if (g.B.refsOff.indexOf(rb) < 0) rb = 'c'; }
+    c.refs[si] = [ra, rb];
+    if (!isNaN(g.cc)) c.segs[si] = String(r1((mode === 'off' ? g.cc / Math.SQRT2 : g.cc) + chOff(g.A, ra) + chOff(g.B, rb)));
+    c.modes[si] = mode; chSave(); renderChain();
   }
   function chCycleMode(si) { var c = chain(); c.modes[si] = c.modes[si] === 'off' ? 'cc' : 'off'; chSave(); renderChain(); }
   function chSwap(i) {
@@ -2954,6 +2981,8 @@ button.fd-row:active { background: var(--surface-2); }
     if (rr) { chCycleRef(Number(rr.getAttribute('data-cref2')), rr.getAttribute('data-cside')); return; }
     var zz = e.target.closest('[data-csz]');
     if (zz) { if (chEdI >= 0) chEdClose(); openSz(Number(zz.getAttribute('data-csz'))); return; }
+    var ms = e.target.closest('[data-cmset]');
+    if (ms) { chSetMode(Number(ms.getAttribute('data-cpipe')), ms.getAttribute('data-cmset')); chEdOpen(Number(ms.getAttribute('data-cpipe'))); return; }
     var pp = e.target.closest('[data-cpipe]');
     if (pp) { chEdOpen(Number(pp.getAttribute('data-cpipe'))); return; }
     var b = e.target.closest('[data-cflip]'); if (!b) return;
