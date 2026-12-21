@@ -884,7 +884,8 @@ button.fd-row:active { background: var(--surface-2); }
     S: {13: 11, 20: 12, 25: 12, 30: 22, 40: 22, 50: 22, 60: 26},         // Sソケット z＝管端どうしの間
     KL90: {13: 27, 20: 34, 25: 42, 30: 52, 40: 63, 50: 70, 60: 64},      // 片ソケット90°エルボ 90SE（受口側）
     KL45: {13: 15, 20: 18, 25: 22, 30: 27, 40: 31, 50: 35, 60: 45},      // 片ソケット45°エルボ 45SE（受口側）
-    WE: {13: 27, 20: 34, 25: 42},                                          // 水栓エルボ 13×½, 20×½・¾, 25×1
+    WE: {13: 27, 20: 34, 25: 42},
+    WEV: {13: [['h', 27], ['hs', 27]], 20: [['h', 34], ['q', 34], ['hs', 28], ['qs', 33]], 25: [['1', 42]]}, // 水栓エルボ（ねじ ½=13・¾=20・1=25、s＝ショート）                                          // 水栓エルボ 13×½, 20×½・¾, 25×1
     KL90L1: {13: 120, 20: 127, 25: 135, 30: 241, 40: 252, 50: 259, 60: 251}, // 片ソケット90°エルボ 芯から短管の先まで L1
     KL45L1: {13: 113, 20: 116, 25: 120, 30: 216, 40: 220, 50: 224, 60: 232}, // 片ソケット45°エルボ L1
     SECUT: {13: 52, 20: 48, 25: 44, 30: 117, 40: 109, 50: 102, 60: 92},      // 90SE・45SE の短管の最大切断長（切り落とせる長さ）
@@ -920,6 +921,8 @@ button.fd-row:active { background: var(--surface-2); }
       note: 'ベンカン「ダブルプレス」寸法・価格表（VOL.2026.10）の z 寸法（芯から管端まで）です。13〜25Suの90°エルボは90°コンパクトエルボ（90CE）。ソケット・レジューサは管端どうしの間（z）の半分を両側に振っています。外径はJIS G 3448（ベンカンSUパイプ寸法表）。最低カット寸法（パイプ切断最小寸法）は、差込×2＋継手間最小寸法（13〜25Su 20mm、30Su以上 30mm、P7）です。片ソケットエルボの短管を次の継手に直結するときは、芯から短管の先まで L1 ＋ 次の継手の z を「切らないときの芯々」とし、最大切断長（P7）まで短管を切って合わせる計算です。フランジは、ラップ付短管（LT）をソケットで切る管につなぐ形で、フランジ面からLTの全長 a ＋ ソケットの z を引き寸法にしています（LTの短管は切らない場合）。'}
   };
 
+  var WE_TH = {h: ['½', '13'], q: ['¾', '20'], '1': ['1', '25'], hs: ['½', '13'], qs: ['¾', '20']};
+  function weCode(key, p) { var m = String(key).split(':'); return m.length === 3 && m[0] === 'WE' ? m[1].split('x')[1] : (SU.WEV[p] ? SU.WEV[p][0][0] : 'h'); }
   function O(key, grp, icon, name, sub, v, other, port) {
     return {key: key, grp: grp, icon: icon, name: name, sub: sub || '', v: v, other: other || '', port: port || ''};
   }
@@ -978,7 +981,10 @@ button.fd-row:active { background: var(--surface-2); }
       }
       if (SU.KL90[p] !== undefined) out.push(O('KL90', 'same', 'KL', '片ソケット90°エルボ', '', SU.KL90[p]));
       if (SU.KL45[p] !== undefined) out.push(O('KL45', 'same', 'KL45', '片ソケット45°エルボ', '', SU.KL45[p]));
-      if (SU.WE[p] !== undefined) out.push(O('WE', 'same', 'WE', '水栓エルボ', '', SU.WE[p]));
+      if (SU.WEV[p]) SU.WEV[p].forEach(function (w, k) {
+        var sh = /s$/.test(w[0]), th = WE_TH[w[0]];
+        out.push(O(k === 0 ? 'WE' : 'WE:' + p + 'x' + w[0] + ':' + p, k === 0 ? 'same' : 'red', 'WE', sh ? '水栓エルボショート' : '水栓エルボ', p + 'Su×' + th[0] + '（Rp' + th[0] + '・' + th[1] + '）' + (sh ? '・座付も同じ' : ''), w[1]));
+      });
       if (SU.S[p] !== undefined) out.push(O('S', 'same', 'S', 'ソケット', '中心まで', SU.S[p] / 2));
       if (SU.LT[p] && SU.S[p] !== undefined) out.push(O('FLJ', 'same', 'FLJ', '合わせフランジ', 'LT短管＋ソケット・ガスケット1.5mm・中心まで', Math.round((SU.LT[p][0][1] + SU.S[p] + 0.75) * 100) / 100));
       (SU.LT[p] || []).forEach(function (r, k) {   // フランジ面 → ラップ付短管 → ソケット → 切る管
@@ -1106,11 +1112,13 @@ button.fd-row:active { background: var(--surface-2); }
     if (pre === 'RLT') return port === 'long' ? 'LTl' : (port === 'short' ? 'LTs' : 'LTb');
     if (pre === 'RKL') return 'KL90';
     if (pre === 'FLT') return 'FLT';
+    if (pre === 'WE') return 'WE';
     return key;
   }
   function vlOf(sysKey, p, key) {
     var m = key.split(':');
     if (key === 'FLT' && SU.LT[p]) return p + '×' + SU.LT[p][0][0] + 'B';
+    if (sysKey === 'su' && (key === 'WE' || m[0] === 'WE')) { var wc = weCode(key, p); return p + '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' ショート' : ''); }
     if (m.length < 3) return sizeLabel(sysKey, p);
     var ab = m[1].split('x');
     if (sysKey === 'steel' && m[0] === 'RT') return ab[0] + '×' + ab[0] + '×' + ab[1];
@@ -1321,7 +1329,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   // 継手のもう一方の口の径（同径なら切る管と同じ）
   function otherSizeOf(o) {
-    var p = size(); if (!o || o.icon === 'FLT') return p;
+    var p = size(); if (!o || o.icon === 'FLT' || o.icon === 'WE') return p;
     var m = o.key.split(':'); if (m.length < 3) return p;
     var ab = m[1].split('x').map(Number);
     return ab[0] === p ? ab[1] : ab[0];
@@ -1510,7 +1518,7 @@ button.fd-row:active { background: var(--surface-2); }
     if (m.length === 3) {
       var pre = m[0], ab = m[1].split('x'), port = m[2], a = Number(ab[0]), b = Number(ab[1]);
       if (pre === 'RKL' || pre === 'RKL45') { out.push({key: 'SPIG', size: a, label: '差口で直結', direct: true}); return out; }
-      if (pre === 'FLT') return out;
+      if (pre === 'FLT' || pre === 'WE') return out;
       if (/^\d+$/.test(port)) { var oth = Number(port) === a ? b : a; add(pre + ':' + m[1] + ':' + oth, oth); return out; }
       if (pre === 'RT' || pre === 'RDT') {
         if (port === 'run') { add(key, a, 'まっすぐ'); add(pre + ':' + m[1] + ':br', b, '枝へ'); }
@@ -1590,6 +1598,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chVar(x, p) {   // 同じ形の中での、反対側（枝・主管・相手）の径
     var m = x.key.split(':');
+    if (st.sys === 'su' && (x.key === 'WE' || m[0] === 'WE')) { var wc = weCode(x.key, p); return '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' 短' : ''); }
     if (m.length < 3) return sizeLabel(st.sys, p) + (x.key === 'FLT' && SU.LT[p] ? '×' + SU.LT[p][0][0] + 'B' : '');
     var ab = m[1].split('x'), pt = m[2];
     if (m[0] === 'FLT') return ab[0] + '×' + ab[1] + 'B';
@@ -1598,6 +1607,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chVarTitle(o) {
     if (o.icon === 'FLT') return 'フランジ';
+    if (o.icon === 'WE') return 'ねじの径（短＝ショート）';
     if (/^(Tbr|DTbr|Yb|LTb)$/.test(o.fam)) return '主管の径';
     if (/^(Trun|DTrun|Ys|Yl|LTl|LTs)$/.test(o.fam)) return '枝の径';
     if (/^(KL90|KL45)$/.test(o.fam)) return '差口の径';
@@ -1926,7 +1936,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chFamN(k) { var f = famOf(k); return f === 'IN' ? 'S' : f; }   // 径違いソケット・インクリーザ・レジューサはソケットの仲間
   function chOtherSz(a, key) {   // 径違い継手の反対側（図にない側）の径
-    var m = String(key).split(':'); if (m.length < 3) return a;
+    var m = String(key).split(':'); if (m.length < 3 || m[0] === 'WE' || m[0] === 'FLT') return a;
     var ab = m[1].split('x').map(Number), port = m[2];
     if (/^\d+$/.test(port)) return Number(port) === ab[0] ? ab[1] : ab[0];
     if (port === 'br') return ab[0];
