@@ -1718,6 +1718,15 @@ button.fd-row:active { background: var(--surface-2); }
     if (c.nodes[j].out === 'SPIG' || (j > 1 && c.nodes[j - 1].out === 'SPIG')) return false;
     return !!geo[j] && geo[j].turn === 0;
   }
+  function chTotLink(c, i) {   // 通し寸法がある継手の隣の管を入れたら、反対側の管は「残り」で自動にする
+    if (!String(c.segs[i] || '').trim()) return;
+    var geo = chGeo(c, c.segs.map(function (v) { return num(v); }));
+    [[i, i - 1], [i + 1, i + 1]].forEach(function (p) {
+      var j = p[0], other = p[1];
+      if (other < 0 || other >= c.segs.length || other === i) return;
+      if (!isNaN(num(c.nodes[j] && c.nodes[j].tot)) && chTotOk(c, j, geo)) c.segs[other] = '';
+    });
+  }
   function chTotals(c, raw, geo) {   // 通し寸法（前後の継手の間）から、空いている管の寸法を出す
     var auto = {}, info = {}, last = c.nodes.length - 1;
     function ref(k, side, inf) { var r = c.refs[k][side === 'a' ? 0 : 1]; return inf.refsCC.indexOf(r) < 0 ? 'c' : r; }
@@ -2958,8 +2967,8 @@ button.fd-row:active { background: var(--surface-2); }
   });
   $('chEdIn').addEventListener('input', function (e) {
     if (chEdI < 0) return;
-    var c = chain(); c.segs[chEdI] = e.target.value; chSave();
-    var li = document.querySelector('#chain [data-cseg="' + chEdI + '"]'); if (li) li.value = e.target.value;
+    var c = chain(); c.segs[chEdI] = e.target.value; chTotLink(c, chEdI); chSave();
+    [].forEach.call(document.querySelectorAll('#chain [data-cseg]'), function (x) { x.value = c.segs[Number(x.getAttribute('data-cseg'))] || ''; });
     chRefresh();
   });
   $('chEdIn').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); chEdClose(); e.target.blur(); } });
@@ -2980,7 +2989,7 @@ button.fd-row:active { background: var(--surface-2); }
     var t = e.target;
     if (t.hasAttribute('data-ctot')) { var c0 = chain(), nd0 = c0.nodes[Number(t.getAttribute('data-ctot'))]; if (nd0) { nd0.tot = t.value; chSave(); chRefresh(); } return; }
     if (!t.hasAttribute('data-cseg')) return;
-    var c = chain(); c.segs[Number(t.getAttribute('data-cseg'))] = t.value; chSave();
+    var c = chain(); c.segs[Number(t.getAttribute('data-cseg'))] = t.value; chTotLink(c, Number(t.getAttribute('data-cseg'))); chSave();
     chRefresh();
   });
   $('chain').addEventListener('keydown', function (e) { if ((e.target.hasAttribute('data-cseg') || e.target.hasAttribute('data-ctot')) && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); e.target.blur(); } });
@@ -3445,7 +3454,7 @@ button.fd-row:active { background: var(--surface-2); }
     if (!isFinite(v) || v <= 0) { toast('正の数を計算してから入れてください'); return; }
     v = Math.round(v * 10) / 10;
     var c = chain(), ti = chTarget();
-    c.segs[ti] = String(v); chSave(); renderChain(); closeCalc();
+    c.segs[ti] = String(v); chTotLink(c, ti); chSave(); renderChain(); closeCalc();
     toast(chNo(ti) + 'の管の寸法に ' + fmt(v) + ' を入れました');
   });
 
