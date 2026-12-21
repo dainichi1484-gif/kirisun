@@ -3525,7 +3525,8 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
       <input id="agRpass" type="password" autocomplete="new-password" required>
       <p class="ag-hint">6文字以上。忘れないように控えておいてください</p>
       <label for="agRcode">招待コード</label>
-      <input id="agRcode" type="text" inputmode="numeric" autocomplete="off" required placeholder="例：01-2345">
+      <input id="agRcode" type="text" inputmode="numeric" autocomplete="off" required placeholder="数字6けた">
+      <p class="ag-hint">数字だけ入れればOK。ハイフン（-）は自動で入ります</p>
       <button type="submit" class="ag-btn" id="agRgo">登録して使いはじめる</button>
       <p class="ag-msg" id="agRmsg" role="alert" hidden></p>
       <button type="button" class="ag-link" id="agToLogin">登録済みの人はこちら（ログイン）</button>
@@ -3601,6 +3602,10 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
       show('login', (x && x.t) || '通信がうまくいきませんでした。電波のあるところで、もう一度試してください。');
     }).then(function () { go.disabled = false; go.textContent = 'ログイン'; });
   });
+  document.getElementById('agRcode').addEventListener('input', function (e) {   // 数字だけ打てば「01-2345」の形に
+    var d = e.target.value.replace(/[^0-9０-９]/g, '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); }).slice(0, 6);
+    e.target.value = d.length > 2 ? d.slice(0, 2) + '-' + d.slice(2) : d;
+  });
   document.getElementById('agToReg').addEventListener('click', function () { show('reg'); document.getElementById('agRmsg').hidden = true; });
   document.getElementById('agToLogin').addEventListener('click', function () { show('login'); });
   document.getElementById('agReg').addEventListener('submit', function (e) {
@@ -3610,7 +3615,7 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
     function err(t) { m.textContent = t; m.hidden = false; }
     if (!/^[a-z0-9]{3,20}$/.test(id)) { err('IDは半角の英字と数字で3〜20文字にしてください。'); return; }
     if (pass.length < 6) { err('パスワードは6文字以上にしてください。'); return; }
-    if (code.length !== 6) { err('招待コードは「01-2345」のような形です。もう一度確かめてください。'); return; }
+    if (code.length !== 6) { err('招待コードは数字6けたです（例：01-2345）。もう一度確かめてください。'); return; }
     if (!navigator.onLine) { err('登録は、電波のあるところでしてください。'); return; }
     go.disabled = true; go.textContent = '登録しています…'; m.hidden = true;
     var email = idMail(id);
