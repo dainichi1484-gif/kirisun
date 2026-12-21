@@ -1687,9 +1687,10 @@ button.fd-row:active { background: var(--surface-2); }
     var z = o ? o.v : NaN, info = {z: z, o: o, refs: ['c']};
     var ins = (INS[st.sys] || {})[pipeSz];
     if (o && !CH_END.test(o.icon) && o.icon !== 'FLJ' && o.port !== 'ins' && ins !== undefined) { info.tip = z + ins; info.refs.push('t'); }
+    if (o && (o.icon === 'WS' || o.icon === 'FL' || o.icon === 'FLT')) info.face = o.icon === 'WS' ? 'ねじ口の面' : 'フランジ面';
     var ang = null, osz = null;
     if (first || last) {   // 端の継手：その先の（図にない）管
-      if (o && !/^(S|SS|WE|FL|FLT|none|manual)$/.test(o.icon)) {
+      if (o && !/^(S|SS|WE|WS|FL|FLT|none|manual)$/.test(o.icon)) {
         ang = (o.icon === 'L45' || o.icon === 'Y45' || o.icon === 'KL45' || o.icon === 'IL45') ? 45 : 90; osz = kp;
         var m = key.split(':');
         if (m.length === 3) { var ab = m[1].split('x').map(Number), pt = m[2];
@@ -1922,8 +1923,8 @@ button.fd-row:active { background: var(--surface-2); }
         var many = e[2] && e[2].refs && e[2].refs.length > 1, qx = e[1][0] + nx * (OFF + 15), qy = e[1][1] + ny * (OFF + 15);
         top += '<g class="cf-ref2' + (many ? '' : ' off') + (on ? ' on' : '') + '"' + (many ? ' data-cref2="' + i + '" data-cside="' + e[0] + '"' : '') + '>' +
           '<rect x="' + (qx - 17).toFixed(1) + '" y="' + (qy - 11).toFixed(1) + '" width="34" height="22" rx="11"/>' +
-          '<text x="' + qx.toFixed(1) + '" y="' + (qy + 4.5).toFixed(1) + '" text-anchor="middle">' + REF_S[e[3]] + (many ? '⇄' : '') + '</text>' +
-          '<title>' + chNo(i) + 'の' + (e[0] === 'a' ? '上' : '下') + 'の端：' + REF_N[e[3]] + (many ? '（タップで切り替え）' : '') + '</title></g>';
+          '<text x="' + qx.toFixed(1) + '" y="' + (qy + 4.5).toFixed(1) + '" text-anchor="middle">' + (e[2].face && e[3] === 'c' ? '面' : REF_S[e[3]]) + (many ? '⇄' : '') + '</text>' +
+          '<title>' + chNo(i) + 'の' + (e[0] === 'a' ? '上' : '下') + 'の端：' + (e[2].face && e[3] === 'c' ? e[2].face : REF_N[e[3]]) + (many ? '（タップで切り替え）' : '') + '</title></g>';
         xs.push(qx - 18, qx + 18); ys.push(qy - 12, qy + 12);
       });
     });
@@ -2097,7 +2098,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chRefBtn(i, side, g) {
     var info = side === 'a' ? g.A : g.B, r = side === 'a' ? g.ra : g.rb, many = info.refs.length > 1;
-    return '<button type="button" class="ch-ref" data-cref="' + i + '" data-cside="' + side + '"' + (many ? '' : ' disabled') + ' aria-label="' + (side === 'a' ? '上' : '下') + 'の端をどこから測ったか：' + REF_N[r] + (many ? '。タップで切り替え' : '') + '">' + (side === 'a' ? '上の端' : '下の端') + '<b>' + REF_N[r] + (many ? ' ⇄' : '') + '</b></button>';
+    return '<button type="button" class="ch-ref" data-cref="' + i + '" data-cside="' + side + '"' + (many ? '' : ' disabled') + ' aria-label="' + (side === 'a' ? '上' : '下') + 'の端をどこから測ったか：' + REF_N[r] + (many ? '。タップで切り替え' : '') + '">' + (side === 'a' ? '上の端' : '下の端') + '<b>' + (info.face && r === 'c' ? info.face : REF_N[r]) + (many ? ' ⇄' : '') + '</b></button>';
   }
   function renderChain() {
     var c = chain(), R = chSegs(c), h = '', n = c.nodes.length, sz = SYS[st.sys].sizes, ix = sz.indexOf(c.p1);
