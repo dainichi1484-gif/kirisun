@@ -1909,7 +1909,7 @@ button.fd-row:active { background: var(--surface-2); }
       if (g.rb !== 'c') top += '<circle class="cf-ref' + on + '" cx="' + pb[0].toFixed(1) + '" cy="' + pb[1].toFixed(1) + '" r="3"/>';
       // 寸法の文字（寸法線の外側）と切り寸（反対側）
       var nm = chMeasNameG(g), txt = chNo(i) + ' ' + (isNaN(g.m) ? nm + ' ?' : fmt(g.m) + (nm === '芯々' ? '' : ' ' + nm));
-      if (g.offOk) txt = chNo(i) + ' 斜め ' + (g.mode === 'off' ? (isNaN(g.cc) ? '?' : fmt(g.cc)) : (isNaN(g.m) ? '?' : fmt(g.m)));
+      if (g.offOk) txt = chNo(i) + ' 芯々 ' + (g.mode === 'off' ? (isNaN(g.cc) ? '?' : fmt(g.cc)) : (isNaN(g.m) ? '?' : fmt(g.m)));
       if (g.direct) txt += g.err ? ' ⚠合わない' : (g.cutOk ? (g.cut ? ' カット' + fmt(g.cut) : ' 切らない') : '');
       var showPill = i === chActive || l >= 150, lo = showPill ? 36 : 11;
       var mx = (da[0] + db[0]) / 2 + nx * lo, my = (da[1] + db[1]) / 2 + ny * lo, w = txt.length * 9;
@@ -2201,7 +2201,7 @@ button.fd-row:active { background: var(--surface-2); }
     if (chEdI < 0) return;
     var g = (R || chSegs(chain())).segs[chEdI];
     if (!g || (g.direct && g.L1 === undefined)) { chEdClose(); return; }
-    $('chEdL').textContent = chNo(chEdI) + ' ' + (g.offOk ? (g.mode === 'off' ? '離れ' : '斜めの芯々') : chMeasNameG(g));
+    $('chEdL').textContent = chNo(chEdI) + ' ' + (g.offOk ? (g.mode === 'off' ? '離れ' : '芯々') : chMeasNameG(g));
     $('chEdRefs').innerHTML = chRefBtn(chEdI, 'a', g) + chRefBtn(chEdI, 'b', g) +
       (g.direct ? '' : '<button type="button" class="ch-ref" data-cins="' + chEdI + '">＋<b>途中に継手</b></button>');
     $('chEdRes').innerHTML = g.direct ? chDirHtml(g) : (g.err ? '<span class="ch-err">⚠ 合いません</span><span>' + esc(g.err) + '</span>' + (g.alt || '') : '切り <b>' + (g.ok ? fmt(g.len) : '—') + '</b>' + (g.ok ? '<span>' + fmt(g.cc) + ' − ' + term(g.A.z) + ' − ' + term(g.B.z) + '</span>' : '') + chMinTxt(g));
