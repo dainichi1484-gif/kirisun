@@ -3488,6 +3488,8 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
 .ag-steps { margin: 0; padding: 16px 18px 16px 36px; background: var(--surface, #fff); border-radius: 12px; font-size: 15px; line-height: 1.9; }
 .ag-steps b { font-weight: 700; }
 .ag-link { display: block; width: 100%; margin-top: 14px; min-height: 48px; border: 1px solid var(--line, #C9CDC5); border-radius: 12px; background: var(--surface, #fff); color: inherit; font-size: 16px; font-weight: 700; }
+.ag-foot { max-width: 680px; margin: 8px auto 28px; padding: 0 20px; font-size: 13px; color: var(--ink-2, #5A626A); text-align: center; }
+.ag-foot button { margin-left: 8px; border: 1px solid var(--line, #C9CDC5); background: var(--surface, #fff); color: inherit; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700; }
 .ag-hint { font-size: 12px; color: var(--ink-2, #5A626A); margin: 4px 0 0; }
 </style>
 <div id="authGate" role="dialog" aria-modal="true" aria-labelledby="agTitle" hidden>
@@ -3631,6 +3633,17 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
     }).catch(function (x) { err((x && x.t) || '通信がうまくいきませんでした。電波のあるところで、もう一度試してください。'); })
       .then(function () { go.disabled = false; go.textContent = '登録して使いはじめる'; });
   });
+  // いちばん下に「ログイン中のID」と「ログアウト」
+  var foot = document.createElement('p'); foot.className = 'ag-foot'; foot.id = 'agFoot';
+  function footSync() { var x = load(); foot.hidden = !(x && x.rt); foot.innerHTML = x && x.rt ? 'ログイン中：' + String(idOf(x.email)).replace(/[<>&]/g, '') + '<button type="button" id="agOut">ログアウト</button>' : ''; }
+  document.body.appendChild(foot);
+  foot.addEventListener('click', function (e) {
+    if (!e.target.closest('#agOut')) return;
+    if (!confirm('ログアウトしますか？ もう一度使うには、IDとパスワードが必要です。')) return;
+    var x = load() || {}; save({email: x.email}); footSync(); show('login');
+  });
+  var save0 = save; save = function (x) { save0(x); footSync(); };
+  footSync();
   var a = load();
   if (a && a.rt && a.until > Date.now()) { hide(); check(a); }
   else if (a && a.rt && navigator.onLine) { show('login'); check(a); }
