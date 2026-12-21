@@ -1705,9 +1705,10 @@ button.fd-row:active { background: var(--surface-2); }
     return info;
   }
   function chOff(info, r) { return r === 't' ? -info.tip : (r === 'o' ? info.od / 2 : (r === 'i' ? -info.od / 2 : 0)); }
+  function chMeasNameG(g) { return chMeasName(g.A && g.A.face && g.ra === 'c' ? 'f' : g.ra, g.B && g.B.face && g.rb === 'c' ? 'f' : g.rb, g.mode); }
   function chMeasName(ra, rb, mode) {
     if (mode === 'off') return '離れ' + (ra === 'c' && rb === 'c' ? '' : '（' + (ra === rb ? {o: '外々', i: '内々'}[ra] : REF_S[ra] + '〜' + REF_S[rb]) + '）');
-    if (ra === rb) return {c: '芯々', o: '外々', i: '内々', t: '先〜先'}[ra]; return REF_S[ra] + '〜' + REF_S[rb];
+    if (ra === rb) return {c: '芯々', o: '外々', i: '内々', t: '先〜先', f: '面々'}[ra]; return REF_S[ra] + '〜' + REF_S[rb];
   }
   function chTotOk(c, j, geo) {   // 継手 j が前後まっすぐ（ソケット・径違いソケット・インクリーザ・チーズの通りなど）か
     var last = c.nodes.length - 1;
@@ -1829,7 +1830,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chMinTxt(g) {   // 一番短くできる寸法（面と面が当たる／SUはプレスの間隔を空ける）
     if (g.minCC === undefined) return '';
-    var nm = chMeasName(g.ra, g.rb, g.mode);
+    var nm = chMeasNameG(g);
     var how = g.gap ? '差込×2＋継手の間 ' + g.gap + '（ベンカンの継手間最小寸法）' : (st.sys === 'steel' ? 'ねじ込み×2・面と面が当たるまで' : '受口の深さ×2・面と面が当たるまで');
     return '<span class="ch-cv">最低カット寸法 ' + fmt(g.minCut) + '（' + how + '）・最短の' + nm + ' ' + fmt(g.minM) + '</span>' +
       (g.warn ? '<span class="ch-cv">※ ' + esc(g.warn) + '</span>' : '');
@@ -1896,7 +1897,7 @@ button.fd-row:active { background: var(--surface-2); }
       if (g.ra !== 'c') top += '<circle class="cf-ref' + on + '" cx="' + pa[0].toFixed(1) + '" cy="' + pa[1].toFixed(1) + '" r="3"/>';
       if (g.rb !== 'c') top += '<circle class="cf-ref' + on + '" cx="' + pb[0].toFixed(1) + '" cy="' + pb[1].toFixed(1) + '" r="3"/>';
       // 寸法の文字（寸法線の外側）と切り寸（反対側）
-      var nm = chMeasName(g.ra, g.rb, g.mode), txt = chNo(i) + ' ' + (isNaN(g.m) ? nm + ' ?' : fmt(g.m) + (nm === '芯々' ? '' : ' ' + nm));
+      var nm = chMeasNameG(g), txt = chNo(i) + ' ' + (isNaN(g.m) ? nm + ' ?' : fmt(g.m) + (nm === '芯々' ? '' : ' ' + nm));
       if (g.direct) txt += g.err ? ' ⚠合わない' : (g.cutOk ? (g.cut ? ' カット' + fmt(g.cut) : ' 切らない') : '');
       var showPill = i === chActive || l >= 150, lo = showPill ? 36 : 11;
       var mx = (da[0] + db[0]) / 2 + nx * lo, my = (da[1] + db[1]) / 2 + ny * lo, w = txt.length * 9;
@@ -2098,7 +2099,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chRefBtn(i, side, g) {
     var info = side === 'a' ? g.A : g.B, r = side === 'a' ? g.ra : g.rb, many = info.refs.length > 1;
-    return '<button type="button" class="ch-ref" data-cref="' + i + '" data-cside="' + side + '"' + (many ? '' : ' disabled') + ' aria-label="' + (side === 'a' ? '上' : '下') + 'の端をどこから測ったか：' + REF_N[r] + (many ? '。タップで切り替え' : '') + '">' + (side === 'a' ? '上の端' : '下の端') + '<b>' + (info.face && r === 'c' ? info.face : REF_N[r]) + (many ? ' ⇄' : '') + '</b></button>';
+    return '<button type="button" class="ch-ref" data-cref="' + i + '" data-cside="' + side + '"' + (many ? '' : ' disabled') + ' aria-label="' + (side === 'a' ? '上' : '下') + 'の端をどこから測ったか：' + REF_N[r] + (many ? '。タップで切り替え' : '') + '">' + esc(info.o ? info.o.name.replace(/^径違い|^異径/, '') : (side === 'a' ? '上の端' : '下の端')) + '<b>' + (info.face && r === 'c' ? info.face : REF_N[r]) + (many ? ' ⇄' : '') + '</b></button>';
   }
   function renderChain() {
     var c = chain(), R = chSegs(c), h = '', n = c.nodes.length, sz = SYS[st.sys].sizes, ix = sz.indexOf(c.p1);
@@ -2140,7 +2141,7 @@ button.fd-row:active { background: var(--surface-2); }
       } else if (!last) {
         var g = R.segs[i];
         h += '<li class="ch-p"><span class="ch-bar" aria-hidden="true"></span><div class="ch-pc">' +
-          '<div class="ch-row"><span class="ch-sz">' + (i + 1) + '　管 ' + esc(sizeLabel(st.sys, g.size)) + '</span><label class="ch-cc"><span id="chMl' + i + '">' + chMeasName(g.ra, g.rb, g.mode) + '</span><input inputmode="decimal" autocomplete="off" enterkeyhint="done" data-cseg="' + i + '" value="' + esc(c.segs[i]) + '" placeholder="入れる" aria-labelledby="chMl' + i + '"><span>mm</span></label></div>' +
+          '<div class="ch-row"><span class="ch-sz">' + (i + 1) + '　管 ' + esc(sizeLabel(st.sys, g.size)) + '</span><label class="ch-cc"><span id="chMl' + i + '">' + chMeasNameG(g) + '</span><input inputmode="decimal" autocomplete="off" enterkeyhint="done" data-cseg="' + i + '" value="' + esc(c.segs[i]) + '" placeholder="入れる" aria-labelledby="chMl' + i + '"><span>mm</span></label></div>' +
           '<div class="ch-refs">' + (g.offOk ? '<button type="button" class="ch-ref" data-cmode="' + i + '" aria-label="入れ方：' + (g.mode === 'off' ? '離れ' : '芯々') + '。タップで切り替え">入れ方<b>' + (g.mode === 'off' ? '離れ（45°振り）' : '斜めの芯々') + ' ⇄</b></button>' : '') + chRefBtn(i, 'a', g) + chRefBtn(i, 'b', g) + '</div>' +
           '<div class="ch-res" id="chRes' + i + '" aria-live="polite">' + chResHtml(g) + '</div></div></li>';
       }
@@ -2166,7 +2167,7 @@ button.fd-row:active { background: var(--surface-2); }
     if (chEdI < 0) return;
     var g = (R || chSegs(chain())).segs[chEdI];
     if (!g || (g.direct && g.L1 === undefined)) { chEdClose(); return; }
-    $('chEdL').textContent = chNo(chEdI) + ' ' + chMeasName(g.ra, g.rb, g.mode);
+    $('chEdL').textContent = chNo(chEdI) + ' ' + chMeasNameG(g);
     $('chEdRefs').innerHTML = (g.offOk ? '<button type="button" class="ch-ref" data-cmode="' + chEdI + '">入れ方<b>' + (g.mode === 'off' ? '離れ（45°振り）' : '斜めの芯々') + ' ⇄</b></button>' : '') + chRefBtn(chEdI, 'a', g) + chRefBtn(chEdI, 'b', g) +
       (g.direct ? '' : '<button type="button" class="ch-ref" data-cins="' + chEdI + '">＋<b>途中に継手</b></button>');
     $('chEdRes').innerHTML = g.direct ? chDirHtml(g) : (g.err ? '<span class="ch-err">⚠ 合いません</span><span>' + esc(g.err) + '</span>' + (g.alt || '') : '切り <b>' + (g.ok ? fmt(g.len) : '—') + '</b>' + (g.ok ? '<span>' + fmt(g.cc) + ' − ' + term(g.A.z) + ' − ' + term(g.B.z) + '</span>' : '') + chMinTxt(g));
@@ -2515,7 +2516,7 @@ button.fd-row:active { background: var(--surface-2); }
   function closeEdit() { $('dedit').hidden = true; }
 
   // ===== 測り方：各端を 芯・外面・内面 のどこで測ったか =====
-  var REF_N = {c: '芯', o: '外面', i: '内面', t: '継手の先'}, REF_S = {c: '芯', o: '外', i: '内', t: '先'};
+  var REF_N = {c: '芯', o: '外面', i: '内面', t: '継手の先', f: '面'}, REF_S = {c: '芯', o: '外', i: '内', t: '先', f: '面'};
   function odOf(sysKey, z) { return (sysKey === 'steel' ? OD_STEEL : (sysKey === 'su' ? SU.OD : (sysKey === 'ac' ? AC.OD : OD_PVC)))[z]; }
   // その端で寸法を当てる管（継手で曲がった先の管）の角度と径
   function otherPipe(w) {
@@ -3008,7 +3009,7 @@ button.fd-row:active { background: var(--surface-2); }
     var c = chain(), R = chSegs(c), added = 0;
     R.segs.forEach(function (g, i) {
       if (!g.ok) return;
-      var oa = g.A.o, ob = g.B.o, ml = chMeasName(g.ra, g.rb, g.mode);
+      var oa = g.A.o, ob = g.B.o, ml = chMeasNameG(g);
       st.cuts.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + i, sys: st.sys, size: g.size,
         an: oa.name + (oa.grp === 'red' ? oa.vl : ''), bn: ob.name + (ob.grp === 'red' ? ob.vl : ''),
         cc: r1(g.cc), len: g.len, qty: 1, memo: (c.nodes.length > 2 ? 'つなぎ ' + (i + 1) + '本目' : ''), mode: g.mode === 'off' ? 'off45' : 'cc', off: g.mode === 'off' ? r1(g.off) : null, ml: ml !== '芯々' && g.mode !== 'off' ? ml + fmt(g.m) : ''});
