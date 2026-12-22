@@ -319,6 +319,7 @@ tr.muted th, tr.muted td { color: var(--ink-2); }
 .cf-lb.on { fill: var(--focus); }
 .cf-lb { cursor: pointer; }
 .cf-add { cursor: pointer; } .cf-add circle { fill: var(--sel); } .cf-add path { stroke: var(--sel-ink); stroke-width: 2.4; stroke-linecap: round; fill: none; }
+.cf-del circle { fill: var(--bg); stroke: var(--ink-2); stroke-width: 1.5; } .cf-del path { stroke: var(--ink); }
 .cf-addl { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 4; fill: none; }
 .cf-ref2 { cursor: pointer; } .cf-ref2 rect { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.2; }
 .cf-ref2 text { font-family: var(--font-ui); font-size: 12px; font-weight: 700; fill: var(--ink); }
@@ -560,7 +561,7 @@ button.fd-row:active { background: var(--surface-2); }
           <div class="ch-ed-r2" id="chEdRefs"></div>
           <div class="ch-ed-res" id="chEdRes" aria-live="polite"></div>
         </div>
-        <p id="chFigHint">管・寸法をタップ：寸法を入れる／黒い札：管の太さを変える／継手：向きを回転／「芯⇄」：測る場所を切り替え／「＋」：継手を足す</p></div>
+        <p id="chFigHint">管・寸法をタップ：寸法を入れる／黒い札：管の太さを変える／継手：向きを回転／「芯⇄」：測る場所を切り替え／「＋」：継手を足す／「−」：最後の継手を外す</p></div>
       <ol class="ch" id="chain" aria-label="つないだ継手と管"></ol>
       <button type="button" class="btn-sec ch-add" id="chAdd">＋ 継手を追加</button>
       <div class="list-actions" style="margin-top:0">
@@ -1969,6 +1970,12 @@ button.fd-row:active { background: var(--surface-2); }
       s += '<path class="cf-addl" d="M' + P(lg.x + lg.fx * 28, lg.y + lg.fy * 28) + 'L' + P(ax - lg.fx * 14, ay - lg.fy * 14) + '"/>';
       top += '<g class="cf-add" data-cadd="1"><circle cx="' + ax.toFixed(1) + '" cy="' + ay.toFixed(1) + '" r="14"/><path d="M' + P(ax - 6, ay) + 'L' + P(ax + 6, ay) + 'M' + P(ax, ay - 6) + 'L' + P(ax, ay + 6) + '"/><title>次の継手を足す</title></g>';
       xs.push(ax - 16, ax + 16); ys.push(ay - 16, ay + 16);
+      if (c.nodes.length > 2) {   // 最後の継手を外す「−」
+        var mx2 = ax - lg.fy * 36, my2 = ay + lg.fx * 36;
+        if (Math.abs(lg.fx) < 0.5) { mx2 = ax + 36; my2 = ay; }
+        top += '<g class="cf-add cf-del" data-cdellast="1"><circle cx="' + mx2.toFixed(1) + '" cy="' + my2.toFixed(1) + '" r="14"/><path d="M' + P(mx2 - 6, my2) + 'L' + P(mx2 + 6, my2) + '"/><title>最後の継手を外す</title></g>';
+        xs.push(mx2 - 16, mx2 + 16); ys.push(my2 - 16, my2 + 16);
+      }
     }
     geo.forEach(function (g, i) {
       top += '<circle cx="' + g.x.toFixed(1) + '" cy="' + g.y.toFixed(1) + '" r="22" class="cf-hit" data-cflip="' + i + '"><title>' + chRole(c, i) + '：' + esc(g.o.name) + '（タップで向きを反対に）</title></circle>';
@@ -2975,7 +2982,13 @@ button.fd-row:active { background: var(--surface-2); }
     setTimeout(function () { if (chEdI >= 0) return; var a = document.activeElement; if (!a || !a.hasAttribute || !a.hasAttribute('data-cseg')) { chActive = -1; chRefresh(); } }, 0);
   });
   $('chFig').addEventListener('click', function (e) {
-    var ad = e.target.closest('[data-cadd]');
+    var ad = e.target.closest('[data-cadd],[data-cdellast]');
+    if (ad && ad.hasAttribute('data-cdellast')) {
+      var c0 = chain(), n0 = c0.nodes.length; if (n0 <= 2) return;
+      c0.segs.splice(n0 - 2, 1); c0.refs.splice(n0 - 2, 1); c0.modes.splice(n0 - 2, 1); c0.nodes.splice(n0 - 1, 1);
+      if (chEdI >= c0.segs.length) chEdClose();
+      chFix(c0); chSave(); renderChain(); return;
+    }
     if (ad) { chAddEnd(); return; }
     var rr = e.target.closest('[data-cref2]');
     if (rr) { chCycleRef(Number(rr.getAttribute('data-cref2')), rr.getAttribute('data-cside')); return; }
