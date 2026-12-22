@@ -914,7 +914,7 @@ button.fd-row:active { background: var(--surface-2); }
   };
   var SYS = {
     steel: {key: 'steel', name: '鋼管ねじ込み', sub: '白・黒ガス管', short: '鋼管', sizes: STEEL.sizes,
-      note: 'JIS B 2301（ねじ込み式可鍛鋳鉄製管継手）の「中心から端面まで」から、同じ規格のめねじ部長さ（参考値）をねじ込み長さとして引いた値です。締め付け具合で数mm前後します。フランジ（ねじ込み10K）は、JIS B 2239 合フランジの全長Tからねじ込み長さを引いた値（フランジ面から管端まで）で、実物はTが数mm長いことがあります。PQ水栓ソケットは桑名金属 PQWK-ZCS・ZCRS の全長Lから、同社施工要領書の標準ねじ込み量（15A 11・20A 12・25A 14mm）を引いた値です。'},
+      note: 'JIS B 2301（ねじ込み式可鍛鋳鉄製管継手）の「中心から端面まで」から、同じ規格のめねじ部長さ（参考値）をねじ込み長さとして引いた値です。締め付け具合で数mm前後します。フランジ（ねじ込み10K）は、JIS B 2239 合フランジの全長Tからねじ込み長さを引いた値（フランジ面から管端まで）で、実物はTが数mm長いことがあります。PQ水栓ソケット・水栓エルボは桑名金属の図面（PQWK-ZCS・ZCRS の全長L、ZCL・ZCRL の芯から端まで A）から、同社施工要領書の標準ねじ込み量（15A 11・20A 12・25A 14mm）を引いた値です。'},
     ts: {key: 'ts', name: '塩ビ TS', sub: '給水 VP・HIVP', short: 'TS', sizes: TS.sizes,
       note: '積水化学「水道用エスロンHI-TS継手・ゴールド」承認図（JIS K 6743）のZ寸法（参考値）です。同じJIS寸法のTS継手にも使えます。'},
     dv: {key: 'dv', name: '塩ビ DV', sub: '排水 VP・VU', short: 'DV', sizes: DV.sizes,
@@ -926,9 +926,10 @@ button.fd-row:active { background: var(--surface-2); }
   };
 
   // PQ（桑名金属 PQWK 管端防食継手）水栓ソケット ZCS・ZCRS：全長 L。引き＝L − 標準ねじ込み量 N（ねじ口の面から管端まで）
-  var PQ = {N: {15: 11, 20: 12, 25: 14}, WS: {15: [['h', 41]], 20: [['q', 45], ['h', 43]], 25: [['1', 51], ['q', 48]]}};
+  var PQ = {N: {15: 11, 20: 12, 25: 14}, WS: {15: [['h', 41]], 20: [['q', 45], ['h', 43]], 25: [['1', 51], ['q', 48]]},
+    WE: {15: [['h', 30]], 20: [['q', 35], ['h', 32]], 25: [['1', 42], ['q', 38], ['h', 34]]}};   // 水栓エルボ ZCL・ZCRL：芯から管側の端まで A（座付 ZCTL も同じ）
   var WE_TH = {h: ['½', '13'], q: ['¾', '20'], '1': ['1', '25'], hs: ['½', '13'], qs: ['¾', '20']};
-  function weCode(key, p) { var m = String(key).split(':'), pre = m[0] === 'WS' || key === 'WS' ? 'WS' : 'WE', L = pre === 'WS' ? (SU.WSV[p] ? SU.WSV : PQ.WS) : SU.WEV; return m.length === 3 ? m[1].split('x')[1] : (L[p] ? L[p][0][0] : 'h'); }
+  function weCode(key, p, sk) { var m = String(key).split(':'), pre = m[0] === 'WS' || key === 'WS' ? 'WS' : 'WE', L = sk === 'steel' ? PQ[pre] : (pre === 'WS' ? SU.WSV : SU.WEV); return m.length === 3 ? m[1].split('x')[1] : (L[p] ? L[p][0][0] : 'h'); }
   function O(key, grp, icon, name, sub, v, other, port) {
     return {key: key, grp: grp, icon: icon, name: name, sub: sub || '', v: v, other: other || '', port: port || ''};
   }
@@ -951,6 +952,10 @@ button.fd-row:active { background: var(--surface-2); }
       if (PQ.WS[p]) PQ.WS[p].forEach(function (w, k) {
         var th = WE_TH[w[0]];
         out.push(O(k === 0 ? 'WS' : 'WS:' + p + 'x' + w[0] + ':' + p, k === 0 ? 'same' : 'red', 'WS', 'PQ水栓ソケット', p + 'A×' + th[0] + '（Rc' + th[0] + '・' + th[1] + '）・ねじ口の面から', w[1] - PQ.N[p]));
+      });
+      if (PQ.WE[p]) PQ.WE[p].forEach(function (w, k) {
+        var th = WE_TH[w[0]];
+        out.push(O(k === 0 ? 'WE' : 'WE:' + p + 'x' + w[0] + ':' + p, k === 0 ? 'same' : 'red', 'WE', 'PQ水栓エルボ', p + 'A×' + th[0] + '（Rc' + th[0] + '・' + th[1] + '）' + (p === 20 ? '・座付も同じ' : ''), w[1] - PQ.N[p]));
       });
       STEEL.RL.forEach(function (r) {
         if (p === r[0]) red.push(O('RL:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'L', '径違いエルボ', r[0] + '×' + r[1] + '・' + p + '側', r[2] - sc[p], 'small'));
@@ -1133,7 +1138,7 @@ button.fd-row:active { background: var(--surface-2); }
   function vlOf(sysKey, p, key) {
     var m = key.split(':');
     if (key === 'FLT' && SU.LT[p]) return p + '×' + SU.LT[p][0][0] + 'B';
-    if ((sysKey === 'su' || sysKey === 'steel') && (key === 'WE' || m[0] === 'WE' || key === 'WS' || m[0] === 'WS')) { var wc = weCode(key, p); return p + '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' ショート' : ''); }
+    if ((sysKey === 'su' || sysKey === 'steel') && (key === 'WE' || m[0] === 'WE' || key === 'WS' || m[0] === 'WS')) { var wc = weCode(key, p, sysKey); return p + '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' ショート' : ''); }
     if (m.length < 3) return sizeLabel(sysKey, p);
     var ab = m[1].split('x');
     if (sysKey === 'steel' && m[0] === 'RT') return ab[0] + '×' + ab[0] + '×' + ab[1];
@@ -1617,7 +1622,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chVar(x, p) {   // 同じ形の中での、反対側（枝・主管・相手）の径
     var m = x.key.split(':');
-    if ((st.sys === 'su' || st.sys === 'steel') && (x.key === 'WE' || m[0] === 'WE' || x.key === 'WS' || m[0] === 'WS')) { var wc = weCode(x.key, p); return '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' 短' : ''); }
+    if ((st.sys === 'su' || st.sys === 'steel') && (x.key === 'WE' || m[0] === 'WE' || x.key === 'WS' || m[0] === 'WS')) { var wc = weCode(x.key, p, st.sys); return '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' 短' : ''); }
     if (m.length < 3) return sizeLabel(st.sys, p) + (x.key === 'FLT' && SU.LT[p] ? '×' + SU.LT[p][0][0] + 'B' : '');
     var ab = m[1].split('x'), pt = m[2];
     if (m[0] === 'FLT') return ab[0] + '×' + ab[1] + 'B';
@@ -1626,7 +1631,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chVarTitle(o) {
     if (o.icon === 'FLT') return 'フランジ';
-    if (o.icon === 'WE') return 'ねじの径（短＝ショート）';
+    if (o.icon === 'WE') return st.sys === 'steel' ? 'ねじの径' : 'ねじの径（短＝ショート）';
     if (o.icon === 'WS') return 'ねじの径';
     if (/^(Tbr|DTbr|Yb|LTb)$/.test(o.fam)) return '主管の径';
     if (/^(Trun|DTrun|Ys|Yl|LTl|LTs)$/.test(o.fam)) return '枝の径';
@@ -2692,7 +2697,7 @@ button.fd-row:active { background: var(--surface-2); }
       return {kind: 'flt', z: o.v, a: row ? row[1] : null, s: SU.S[p], b: b};
     }
     if (o.port === 'ins') return {kind: 'ins', z: o.v};
-    var ins = (INS[k] || {})[p];
+    var ins = k === 'steel' && o.icon === 'WE' ? PQ.N[p] : (INS[k] || {})[p];
     if (ins === undefined) return {kind: 'z', z: o.v};
     return {kind: 'std', z: o.v, ins: ins, face: o.v + ins};
   }
