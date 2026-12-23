@@ -145,6 +145,7 @@ button { cursor: pointer; }
 .d-ref.off .d-reft { fill: var(--ink-2); font-weight: 400; }
 .d-ref.off .d-ref-bg { stroke: transparent; }
 .man-l { font-size: 12px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.dup { display: flex; flex-direction: column; gap: 10px; } .dup p { margin: 0 0 6px; font-size: 16px; line-height: 1.7; } .dup .btn-sec { min-height: 50px; font-size: 16px; } .dup .dup-go { background: var(--sel); color: var(--sel-ink); } .dup [hidden] { display: none; }
 .sheet-sz { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 4px 8px 12px; }
 .sheet-sz > span { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-right: 2px; }
 .d-edit { cursor: pointer; }
@@ -754,6 +755,16 @@ button.fd-row:active { background: var(--surface-2); }
     <div class="sheet-body"><div class="sz-grid" id="szBody"></div><p class="sz-msg" id="szMsg" role="alert" hidden></p></div>
   </div>
 </div>
+<div class="sheet-bg" id="dupBg" hidden>
+  <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="dupTitle" aria-describedby="dupMsg">
+    <div class="sheet-head"><h3 id="dupTitle">もう入れてあります</h3></div>
+    <div class="sheet-body dup"><p id="dupMsg"></p>
+      <button type="button" class="btn-sec dup-go" id="dupNew"></button>
+      <button type="button" class="btn-sec" id="dupAll"></button>
+      <button type="button" class="btn-sec" id="dupX">やめる</button></div>
+  </div>
+</div>
+
 <div class="sheet-bg" id="fitBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fitTitle">
     <div class="sheet-head">
@@ -3252,18 +3263,40 @@ button.fd-row:active { background: var(--surface-2); }
   $('chNext').addEventListener('click', function () { chStep(1); });
   $('chReset').addEventListener('click', function () { chains[st.sys] = null; chSave(); renderChain(); });
   $('chToList').addEventListener('click', function () {
-    var added = 0, left = 0;
+    var add = [], left = 0;
     chAll().forEach(function (x) { x.R.segs.forEach(function (g, i) {
       if (!g.ok) { if (!(g.direct && g.L1 === undefined)) left++; return; }
       var oa = g.A.o, ob = g.B.o, ml = chMeasNameG(g);
-      st.cuts.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + i, sys: st.sys, size: g.size,
+      add.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + i, sys: st.sys, size: g.size,
         an: oa.name + (oa.grp === 'red' ? oa.vl : ''), bn: ob.name + (ob.grp === 'red' ? ob.vl : ''),
         cc: r1(g.cc), len: g.len, qty: 1, memo: (x.nm || x.c.nodes.length > 2 ? (x.nm || 'つなぎ ') + (i + 1) + '本目' : ''), mode: g.mode === 'off' ? 'off45' : 'cc', off: g.mode === 'off' ? r1(g.off) : null, ml: ml !== '芯々' && g.mode !== 'off' ? ml + fmt(g.m) : ''});
-      added++;
     }); });
+    // もうリストにある管（管・両端の継手・寸法が同じ）を本数で突き合わせる
+    var have = {}, fresh = [], dup = 0;
+    function same(c) { return [c.sys, c.size, c.an, c.bn, c.cc, c.len].join('|'); }
+    st.cuts.forEach(function (c) { var k = same(c); have[k] = (have[k] || 0) + c.qty; });
+    add.forEach(function (c) { var k = same(c); if (have[k] > 0) { have[k]--; dup++; } else fresh.push(c); });
+    if (!dup) { chPut(add, left); return; }
+    $('dupMsg').textContent = '同じ管が' + dup + '本、もう切断リストに入っています。' + (fresh.length ? 'まだ入っていないのは' + fresh.length + '本です。' : 'もう一度入れると二重になります。');
+    $('dupNew').hidden = !fresh.length; $('dupNew').textContent = 'まだの' + fresh.length + '本だけ入れる';
+    $('dupAll').textContent = fresh.length ? '全部入れる（' + add.length + '本）' : 'それでももう一度入れる（' + add.length + '本）';
+    dupPend = {add: add, fresh: fresh, left: left};
+    $('dupBg').hidden = false; $(fresh.length ? 'dupNew' : 'dupX').focus();
+  });
+  var dupPend = null;
+  function dupClose() { dupPend = null; $('dupBg').hidden = true; try { $('chToList').focus({preventScroll: true}); } catch (e) {} }
+  function dupDo(k) { var d = dupPend; dupClose(); if (d) chPut(d[k], d.left); }
+  $('dupNew').addEventListener('click', function () { dupDo('fresh'); });
+  $('dupAll').addEventListener('click', function () { dupDo('add'); });
+  $('dupX').addEventListener('click', dupClose);
+  $('dupBg').addEventListener('click', function (e) { if (e.target === $('dupBg')) dupClose(); });
+  $('dupBg').addEventListener('keydown', function (e) { if (e.key === 'Escape') dupClose(); });
+  function chPut(list, left) {
+    var added = list.length;
+    st.cuts.push.apply(st.cuts, list);
     renderList(); save();
     toast((added ? added + '本を切断リストに追加しました' : '追加できる管がありません') + (added && left ? '（あと' + left + '本は、寸法がまだか合わないので入れていません）' : ''));
-  });
+  }
   $('fdims').addEventListener('click', function (e) { var b = e.target.closest('[data-fw]'); if (b) openFit(b.getAttribute('data-fw')); });
   $('fitX').addEventListener('click', closeFit);
   $('fitBg').addEventListener('click', function (e) { if (e.target === $('fitBg')) closeFit(); });
