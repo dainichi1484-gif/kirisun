@@ -867,14 +867,17 @@ button.fd-row:active { background: var(--surface-2); }
     S:   {13: 5, 16: 7, 20: 7, 25: 7, 30: 7, 40: 7, 50: 7, 65: 23, 75: 27, 100: 32}, // ソケットはZ全体（管端どうしの隙間）
     RL: [[20,13,11,14],[25,13,11,17],[25,20,15,18]],
     RT: [[16,13,11,12],[20,13,11,14],[20,16,13,15],[25,13,11,17],[25,16,13,18],[25,20,15,18],[30,13,11,20],[30,16,13,21],[30,20,15,21],[30,25,18,21],[40,13,11,26],[40,16,13,27],[40,20,15,27],[40,25,18,27],[40,30,21,27],[50,13,11,32],[50,16,13,33],[50,20,15,33],[50,25,18,33],[50,30,21,33],[50,40,27,33],[65,50,40,41],[75,25,29,48],[75,40,36,47],[75,50,41,47],[75,65,49,56],[100,50,41,59],[100,75,56,68]],
-    RS: [[16,13,5],[20,13,7],[20,16,6],[25,13,20],[25,16,15],[25,20,9],[30,13,25],[30,20,14],[30,25,9],[40,20,23],[40,25,19],[40,30,15],[50,20,18],[50,25,37],[50,30,29],[50,40,18],[65,50,25],[75,50,38],[75,65,34],[100,75,42]]
+    RS: [[16,13,5],[20,13,7],[20,16,6],[25,13,20],[25,16,15],[25,20,9],[30,13,25],[30,20,14],[30,25,9],[40,20,23],[40,25,19],[40,30,15],[50,20,18],[50,25,37],[50,30,29],[50,40,18],[65,50,25],[75,50,38],[75,65,34],[100,75,42]],
+    // 給水栓用（S形・インサートの有無とも同じ寸法。積水 W-HITS-008〜011、アロン WS・WL・IWS・IWL）：芯またはねじ口の面から管端まで＝全長 − 受口の深さ
+    WE: {13: [['h', 12]], 16: [['h', 13]], 20: [['q', 16], ['h', 12]], 25: [['1', 19]]},
+    WS: {13: [['h', 21]], 16: [['h', 22]], 20: [['q', 24], ['h', 22]], 25: [['1', 28]]}
   };
   // 塩ビDV：積水 DV-VU継手承認図 Z寸法（±2mm）。30は積水 DV継手（JIS K 6739・VP用）、20・25は積水 HTDV継手（受口はDV継手と同じ規格）
   var DV = {
     sizes: [20, 25, 30, 40, 50, 65, 75, 100, 125, 150],
     L:   {20: 16, 25: 19, 30: 22, 40: 27, 50: 33, 65: 42, 75: 48, 100: 62, 125: 75, 150: 88},
-    LL:  {50: 66, 65: 90, 75: 100, 100: 128, 125: 140, 150: 170},
-    L45: {30: 12, 50: 18, 65: 22, 75: 25, 100: 30, 125: 38, 150: 44},
+    LL:  {40: 52, 50: 66, 65: 90, 75: 100, 100: 128, 125: 140, 150: 170},
+    L45: {30: 12, 40: 14, 50: 18, 65: 22, 75: 25, 100: 30, 125: 38, 150: 44},
     DT:  {30: [22,22], 40: [27,27], 50: [34,34], 65: [42,42], 75: [48,48], 100: [62,62], 125: [75,75], 150: [89,89]},           // [主管, 枝]
     Y:   {40: [12,58,62], 50: [20,72,78], 65: [20,92,98], 75: [26,106,115], 100: [32,134,144], 125: [38,172,175], 150: [44,204,210]}, // [短, 長, 枝]
     LT:  {40: [52,23,52], 50: [66,26,66], 65: [90,33,90], 75: [100,30,100], 100: [128,45,128], 125: [140,50,140], 150: [170,65,170]}, // [長, 短, 枝]（40・65はアロン）
@@ -884,8 +887,9 @@ button.fd-row:active { background: var(--surface-2); }
     RY:  [[40,30,6,50,58],[50,30,0,56,65],[50,40,8,62,70],[65,40,-1,72,82],[65,50,8,80,88],[75,40,-6,78,92],[75,50,3,86,98],[75,65,14,98,106],
           [100,40,-14,96,112],[100,50,-8,98,118],[100,65,3,110,125],[100,75,19,118,132],[125,100,19,150,171],[150,100,6,165,185]], // [主管, 枝, 短, 長, 枝]（積水 D-VP-011・012、アロン。JIS K 6739）
     RLT: [[50,40,52,23,57],[65,40,52,24,66],[65,50,66,27,74],[75,40,52,25,71],[75,50,66,29,79],[75,65,90,32,95],
-          [100,40,52,28,82],[100,50,66,32,90],[100,65,90,36,107],[100,75,100,33,110],[150,125,140,60,152]], // [主管, 枝, 長, 短, 枝]（積水承認図＋アロンカタログ）
-    IN:  [[40,30,20],[50,40,20],[65,50,20],[75,50,25],[75,65,25],[100,50,30],[100,65,30],[100,75,30],[125,100,35],[150,100,40],[150,125,40]], // [大, 小, Z全体]
+          [100,40,52,28,82],[100,50,66,32,90],[100,65,90,36,107],[100,75,100,33,110],
+          [125,50,66,33,103],[125,65,90,38,120],[125,75,100,42,124],[125,100,128,52,140],[150,65,90,42,130],[150,75,100,45,135],[150,100,128,53,152],[150,125,140,60,152]], // [主管, 枝, 長, 短, 枝]（積水承認図 D-VP-014 ほか＋アロンカタログ）
+    IN:  [[40,30,20],[50,40,20],[65,40,20],[65,50,20],[75,40,25],[75,50,25],[75,65,25],[100,40,30],[100,50,30],[100,65,30],[100,75,30],[125,75,35],[125,100,35],[150,100,40],[150,125,40]], // [大, 小, Z全体]
     KL90: {50: 30, 75: 55, 100: 68},          // 90°片受けエルボ（受口側のZ。反対側は差口）
     KL90R: [[100,50,67],[100,75,68]],         // [差口P, 受口S, Z]
     KL45: {50: 18, 75: 28, 100: 34},          // 45°片受けエルボ VU45KL（D-VU-017）
@@ -893,7 +897,9 @@ button.fd-row:active { background: var(--surface-2); }
     RL: [[50,40,26,32],[75,50,32,47],[100,75,47,62]],             // 異径90°エルボ VUDL（D-VU-018）[大, 小, 大側Z, 小側Z]
     IL90: {40: [27,31], 50: [33,37], 75: [48,52], 100: [62,66]}, // パイプ内差90°エルボ UDIL（D-VU-032）[受口側Z1, 内差側Z2]
     IL45: {40: 14, 50: 18, 75: 25, 100: 30},                    // パイプ内差45°エルボ U4IL（D-VU-033）
-    SS: {50: 50, 75: 75, 100: 95}, SSR: [[75,50,63],[100,75,85]], // Sソケット VUSS（D-VU-015）Z＝管端どうしの間
+    SS: {40: 40, 50: 50, 65: 64, 75: 75, 100: 95, 125: 120, 150: 137}, SSR: [[50,40,48],[75,50,63],[100,75,85]], // Sソケット 1/2偏芯 VUSS（D-VU-015・アロン CU SS）Z＝管端どうしの間。40〜125はVP用（CU VP SS）も同じ、150はVU用
+    SS3: {50: 43, 65: 55, 75: 65, 100: 84},   // Sソケット 1/3偏芯（アロン CU 1/3SS・VU用）
+    KLV90: {50: 33, 65: 42, 75: 48, 100: 62}, KLV45: {50: 18, 75: 25, 100: 30},   // VP用の片受けエルボ（アロン CU VP 90KL・45KL）。VU用とは寸法が違う
     KL90L2: {50: 66, 75: 90, 100: 104}, KL45L2: {50: 46, 75: 58, 100: 71},  // 片受けエルボ 芯から差口の先まで L2（D-VU-016/017）
     KLRL2: {'RKL:100x50:50': 84, 'RKL:100x75:75': 99, 'RKL45:100x75:75': 58}
   };
@@ -959,9 +965,9 @@ button.fd-row:active { background: var(--surface-2); }
     steel: {key: 'steel', name: '鋼管ねじ込み', sub: '白・黒ガス管', short: '鋼管', sizes: STEEL.sizes,
       note: 'JIS B 2301（ねじ込み式可鍛鋳鉄製管継手）の「中心から端面まで」から、同じ規格のめねじ部長さ（参考値）をねじ込み長さとして引いた値です。締め付け具合で数mm前後します。フランジ（ねじ込み10K）は、JIS B 2239 合フランジの全長Tからねじ込み長さを引いた値（フランジ面から管端まで）で、実物はTが数mm長いことがあります。PQ水栓ソケット・水栓エルボは桑名金属の図面（PQWK-ZCS・ZCRS の全長L、ZCL・ZCRL の芯から端まで A）から、同社施工要領書の標準ねじ込み量（15A 11・20A 12・25A 14mm）を引いた値です。'},
     ts: {key: 'ts', name: '塩ビ TS', sub: '給水 VP・HIVP', short: 'TS', sizes: TS.sizes,
-      note: '積水化学「水道用エスロンHI-TS継手・ゴールド」承認図（JIS K 6743）のZ寸法（参考値）です。同じJIS寸法のTS継手にも使えます。'},
+      note: '積水化学「水道用エスロンHI-TS継手・ゴールド」承認図（JIS K 6743）のZ寸法（参考値）です。同じJIS寸法のTS継手にも使えます。水栓エルボ（S形）・水栓ソケットは、積水とアロン化成の全長から受口の深さを引いた値で、ソケットはねじ口の面から測ります。'},
     dv: {key: 'dv', name: '塩ビ DV', sub: '排水 VP・VU', short: 'DV', sizes: DV.sizes,
-      note: '積水化学「エスロンDV-VU継手」承認図のZ寸法です（許容差±2mm）。30は「エスロンDV継手」（JIS K 6739・VP用）、20・25は「エスロンHTDV継手」（耐熱DV。受口はDV継手と同じ規格）の値で、20・25は90°エルボとソケットだけです（アロンのDA継手などは数mm違うことがあります）。90°Yは主管の反対側が1mm長い型です。径違い45°Y の 65×40・75×40・100×40・100×50 の短い側はマイナス（管の端が芯を越えて入る）です。径違いの大曲りYの一部（40・65がらみ）はアロン化成のカタログ値（JIS同寸）です。90°Y・45°Yは「エスロンDV継手」承認図（JIS K 6739）とアロン化成のカタログで確かめた値です。片受けエルボの差口の長さ（芯から差口の先 L2）は積水 D-VU-016/017 の値で、差口は切らずに使う前提で計算しています。最低カット寸法は受口の深さ×2（面と面が当たるまで）です。'},
+      note: '積水化学「エスロンDV-VU継手」承認図のZ寸法です（許容差±2mm）。30は「エスロンDV継手」（JIS K 6739・VP用）、20・25は「エスロンHTDV継手」（耐熱DV。受口はDV継手と同じ規格）の値で、20・25は90°エルボとソケットだけです（アロンのDA継手などは数mm違うことがあります）。90°Yは主管の反対側が1mm長い型です。径違い45°Y の 65×40・75×40・100×40・100×50 の短い側はマイナス（管の端が芯を越えて入る）です。径違いの大曲りYの一部（40・65がらみ）はアロン化成のカタログ値（JIS同寸）です。90°Y・45°Yは「エスロンDV継手」承認図（JIS K 6739）とアロン化成のカタログで確かめた値です。片受けエルボはVU用とVP用で寸法が違うので、使うほうを選んでください。Sソケットは1/2偏芯（125まではVU用・VP用とも同じ寸法）と1/3偏芯（VU用）があります。片受けエルボの差口の長さ（芯から差口の先 L2）は積水 D-VU-016/017 の値で、差口は切らずに使う前提で計算しています。最低カット寸法は受口の深さ×2（面と面が当たるまで）です。'},
     ac: {key: 'ac', name: 'ACドレン', sub: '保温層付き・空調ドレン', short: 'AC', sizes: AC.sizes,
       note: '積水化学「エスロンACドレンパイプ・継手」カタログ（2026.12 改訂27版）の有効長Zです。外径は保温層込みのACドレンパイプ外径（20は32、25は38…）で、「外」「内」はこの外径で計算します。差込は全長L−Zです。チーズの主管は2つの口で1mm違う型があり、短いほう（Z1）で計算しています。ソケット・径違いソケットは管端どうしの間（Z）の半分を両側に振っています。'},
     su: {key: 'su', name: 'SU管', sub: 'ステンレス・ダブルプレス', short: 'SU', sizes: SU.sizes,
@@ -972,7 +978,7 @@ button.fd-row:active { background: var(--surface-2); }
   var PQ = {N: {15: 11, 20: 12, 25: 14}, WS: {15: [['h', 41]], 20: [['q', 45], ['h', 43]], 25: [['1', 51], ['q', 48]]},
     WE: {15: [['h', 30]], 20: [['q', 35], ['h', 32]], 25: [['1', 42], ['q', 38], ['h', 34]]}};   // 水栓エルボ ZCL・ZCRL：芯から管側の端まで A（座付 ZCTL も同じ）
   var WE_TH = {h: ['½', '13'], q: ['¾', '20'], '1': ['1', '25'], hs: ['½', '13'], qs: ['¾', '20']};
-  function weCode(key, p, sk) { var m = String(key).split(':'), pre = m[0] === 'WS' || key === 'WS' ? 'WS' : 'WE', L = sk === 'steel' ? PQ[pre] : (pre === 'WS' ? SU.WSV : SU.WEV); return m.length === 3 ? m[1].split('x')[1] : (L[p] ? L[p][0][0] : 'h'); }
+  function weCode(key, p, sk) { var m = String(key).split(':'), pre = m[0] === 'WS' || key === 'WS' ? 'WS' : 'WE', L = sk === 'steel' ? PQ[pre] : sk === 'ts' ? TS[pre] : (pre === 'WS' ? SU.WSV : SU.WEV); return m.length === 3 ? m[1].split('x')[1] : (L[p] ? L[p][0][0] : 'h'); }
   function O(key, grp, icon, name, sub, v, other, port) {
     return {key: key, grp: grp, icon: icon, name: name, sub: sub || '', v: v, other: other || '', port: port || ''};
   }
@@ -1019,6 +1025,12 @@ button.fd-row:active { background: var(--surface-2); }
         out.push(O('Tbr', 'same', 'Tb', 'チーズ', '枝側', TS.T[p]));
       }
       if (TS.S[p] !== undefined) out.push(O('S', 'same', 'S', 'ソケット', '中心まで', TS.S[p] / 2));
+      ['WE', 'WS'].forEach(function (t) {
+        (TS[t][p] || []).forEach(function (w, k) {
+          var th = WE_TH[w[0]];
+          out.push(O(k === 0 ? t : t + ':' + p + 'x' + w[0] + ':' + p, k === 0 ? 'same' : 'red', t, t === 'WE' ? '水栓エルボ' : '水栓ソケット', p + '×' + th[0] + '（Rp' + th[0] + '・' + th[1] + '）' + (t === 'WS' ? '・ねじ口の面から' : ''), w[1]));
+        });
+      });
       TS.RL.forEach(function (r) {
         if (p === r[0]) red.push(O('RL:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'L', '径違いエルボ', r[0] + '×' + r[1] + '・' + p + '側', r[2], 'small'));
         if (p === r[1]) red.push(O('RL:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'L', '径違いエルボ', r[0] + '×' + r[1] + '・' + p + '側', r[3], 'big'));
@@ -1109,24 +1121,27 @@ button.fd-row:active { background: var(--surface-2); }
         out.push(O('LTs', 'same', 'LT', '大曲りY', '主管・短い側', DV.LT[p][1], '', 'short'));
         out.push(O('LTb', 'same', 'LT', '大曲りY', '枝', DV.LT[p][2], '', 'br'));
       }
-      if (DV.KL90[p] !== undefined) out.push(O('KL90', 'same', 'KL', '90°片受けエルボ', '', DV.KL90[p]));
-      if (DV.KL45[p] !== undefined) out.push(O('KL45', 'same', 'KL45', '45°片受けエルボ', '', DV.KL45[p]));
+      if (DV.KL90[p] !== undefined) out.push(O('KL90', 'same', 'KL', '90°片受けエルボ', 'VU用', DV.KL90[p]));
+      if (DV.KL45[p] !== undefined) out.push(O('KL45', 'same', 'KL45', '45°片受けエルボ', 'VU用', DV.KL45[p]));
+      if (DV.KLV90[p] !== undefined) out.push(O('KLV90', 'same', 'KL', '90°片受けエルボ VP用', 'VP用', DV.KLV90[p]));
+      if (DV.KLV45[p] !== undefined) out.push(O('KLV45', 'same', 'KL45', '45°片受けエルボ VP用', 'VP用', DV.KLV45[p]));
       if (DV.IL90[p]) {
         out.push(O('IL90s', 'same', 'IL', 'パイプ内差90°エルボ', '受口側', DV.IL90[p][0], '', 'sock'));
         out.push(O('IL90i', 'same', 'IL', 'パイプ内差90°エルボ', '内差側', DV.IL90[p][1], '', 'ins'));
       }
       if (DV.IL45[p] !== undefined) out.push(O('IL45', 'same', 'IL45', 'パイプ内差45°エルボ', '', DV.IL45[p]));
-      if (DV.SS[p] !== undefined) out.push(O('SS', 'same', 'SS', 'Sソケット', '中心まで', DV.SS[p] / 2));
+      if (DV.SS[p] !== undefined) out.push(O('SS', 'same', 'SS', 'Sソケット 1/2偏芯', (p === 150 ? 'VU用・' : '') + '中心まで', DV.SS[p] / 2));
+      if (DV.SS3[p] !== undefined) out.push(O('SS3', 'same', 'SS', 'Sソケット 1/3偏芯', 'VU用・中心まで', DV.SS3[p] / 2));
       if (DV.S[p] !== undefined) out.push(O('S', 'same', 'S', 'ソケット', '中心まで', DV.S[p] / 2));
       DV.KL45R.forEach(function (r) {
-        if (p === r[1]) red.push(O('RKL45:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'KL45', '45°片受けエルボ', '', r[2], 'big'));
+        if (p === r[1]) red.push(O('RKL45:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'KL45', '45°片受けエルボ', 'VU用', r[2], 'big'));
       });
       DV.RL.forEach(function (r) {
         if (p === r[0]) red.push(O('RL:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'L', '異径90°エルボ', '', r[2], 'small'));
         if (p === r[1]) red.push(O('RL:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'L', '異径90°エルボ', '', r[3], 'big'));
       });
       DV.SSR.forEach(function (r) {
-        if (p === r[0] || p === r[1]) red.push(O('RSS:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'SS', 'Sソケット', '中心まで', r[2] / 2, p === r[0] ? 'small' : 'big'));
+        if (p === r[0] || p === r[1]) red.push(O('RSS:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'SS', 'Sソケット 1/2偏芯', '中心まで', r[2] / 2, p === r[0] ? 'small' : 'big'));
       });
       DV.RDT.forEach(function (r) {
         if (p === r[0]) red.push(O('RDT:' + r[0] + 'x' + r[1] + ':run', 'red', 'T', '径違い90°Y', r[0] + '×' + r[1] + '・主管', r[2], 'small'));
@@ -1147,7 +1162,7 @@ button.fd-row:active { background: var(--surface-2); }
         if (p === r[1]) red.push(O('RLT:' + r[0] + 'x' + r[1] + ':br', 'red', 'LT', '径違い大曲りY', r[0] + '×' + r[1] + '・枝', r[4], 'big', 'br'));
       });
       DV.KL90R.forEach(function (r) {
-        if (p === r[1]) red.push(O('RKL:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'KL', '90°片受けエルボ', '', r[2], 'big'));
+        if (p === r[1]) red.push(O('RKL:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'KL', '90°片受けエルボ', 'VU用', r[2], 'big'));
       });
       DV.IN.forEach(function (r) {
         if (p === r[0] || p === r[1]) red.push(O('IN:' + r[0] + 'x' + r[1] + ':' + p, 'red', 'S', 'インクリーザ', r[0] + '×' + r[1] + '・' + p + '側（中心まで）', r[2] / 2, p === r[0] ? 'small' : 'big'));
@@ -1181,7 +1196,7 @@ button.fd-row:active { background: var(--surface-2); }
   function vlOf(sysKey, p, key) {
     var m = key.split(':');
     if (key === 'FLT' && SU.LT[p]) return p + '×' + SU.LT[p][0][0] + 'B';
-    if ((sysKey === 'su' || sysKey === 'steel') && (key === 'WE' || m[0] === 'WE' || key === 'WS' || m[0] === 'WS')) { var wc = weCode(key, p, sysKey); return p + '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' ショート' : ''); }
+    if ((sysKey === 'su' || sysKey === 'steel' || sysKey === 'ts') && (key === 'WE' || m[0] === 'WE' || key === 'WS' || m[0] === 'WS')) { var wc = weCode(key, p, sysKey); return p + '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' ショート' : ''); }
     if (m.length < 3) return sizeLabel(sysKey, p);
     var ab = m[1].split('x');
     if (sysKey === 'steel' && m[0] === 'RT') return ab[0] + '×' + ab[0] + '×' + ab[1];
@@ -1582,7 +1597,7 @@ button.fd-row:active { background: var(--surface-2); }
   function chOpts(p) { return optionsFor(st.sys, p).filter(function (o) { return o.key !== 'manual'; }); }
   function chFind(p, key) { return chOpts(p).filter(function (o) { return o.key === key; })[0]; }
   function chZ(p, key) { var o = chFind(p, key); return o ? o.v : NaN; }
-  var CH_END = /^(KL90|KL45|IL45|WE|WS|FL|FLT|none|manual)$/;
+  var CH_END = /^(KL90|KL45|KLV90|KLV45|IL45|WE|WS|FL|FLT|none|manual)$/;
   // 管が入ってくる口（key）に対して、反対側に管をつなげる口の候補 {key, size, label}
   function partners(p, key) {
     var out = [], m = key.split(':');
@@ -1710,7 +1725,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chVar(x, p) {   // 同じ形の中での、反対側（枝・主管・相手）の径
     var m = x.key.split(':');
-    if ((st.sys === 'su' || st.sys === 'steel') && (x.key === 'WE' || m[0] === 'WE' || x.key === 'WS' || m[0] === 'WS')) { var wc = weCode(x.key, p, st.sys); return '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' 短' : ''); }
+    if ((st.sys === 'su' || st.sys === 'steel' || st.sys === 'ts') && (x.key === 'WE' || m[0] === 'WE' || x.key === 'WS' || m[0] === 'WS')) { var wc = weCode(x.key, p, st.sys); return '×' + WE_TH[wc][1] + (/s$/.test(wc) ? ' 短' : ''); }
     if (m.length < 3) return sizeLabel(st.sys, p) + (x.key === 'FLT' && SU.LT[p] ? '×' + SU.LT[p][0][0] + 'B' : '');
     var ab = m[1].split('x'), pt = m[2];
     if (m[0] === 'FLT') return ab[0] + '×' + ab[1] + 'B';
@@ -1719,7 +1734,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chVarTitle(o) {
     if (o.icon === 'FLT') return 'フランジ';
-    if (o.icon === 'WE') return st.sys === 'steel' ? 'ねじの径' : 'ねじの径（短＝ショート）';
+    if (o.icon === 'WE') return st.sys !== 'su' ? 'ねじの径' : 'ねじの径（短＝ショート）';
     if (o.icon === 'WS') return 'ねじの径';
     if (/^(Tbr|DTbr|Yb|LTb)$/.test(o.fam)) return '主管の径';
     if (/^(Trun|DTrun|Ys|Yl|LTl|LTs)$/.test(o.fam)) return '枝の径';
@@ -2875,7 +2890,7 @@ button.fd-row:active { background: var(--surface-2); }
   function insWord(k) { return k === 'steel' ? 'ねじ込み' : '差込'; }
   function fdDims(k, p, o) {
     if (o.icon === 'FL') return {kind: 'fl', z: o.v, ins: STEEL.screw[p], T: FL_T[p]};
-    if (o.icon === 'WS') { var wi = k === 'steel' ? PQ.N[p] : SU.INS[p]; return {kind: 'ws', z: o.v, ins: wi, a: o.v + wi}; }
+    if (o.icon === 'WS') { var wi = k === 'steel' ? PQ.N[p] : INS[k][p]; return {kind: 'ws', z: o.v, ins: wi, a: o.v + wi}; }
     if (o.icon === 'FLT') {
       var m = o.key.split(':'), b = m.length === 3 ? m[1].split('x')[1] : SU.LT[p][0][0], row = (SU.LT[p] || []).filter(function (r) { return r[0] === b; })[0];
       return {kind: 'flt', z: o.v, a: row ? row[1] : null, s: SU.S[p], b: b};
