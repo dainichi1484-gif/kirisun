@@ -2281,11 +2281,17 @@ button.fd-row:active { background: var(--surface-2); }
     if (r.top < fb + 8) window.scrollBy({top: r.top - fb - 16, behavior: 'smooth'});
     else if (r.bottom > vh - 8) window.scrollBy({top: Math.min(r.bottom - vh + 24, r.top - fb - 16), behavior: 'smooth'});
   }
+  function chAll() {   // 本線と全部の枝（どれを選んでいても）
+    var m = chMain(), a = [{c: m, nm: m.br.length ? '本線 ' : ''}];
+    m.br.forEach(function (b, j) { if (b && b.ch && chBrAt(m, b) > 0) { chFix(b.ch); a.push({c: b.ch, nm: '枝' + (j + 1) + ' '}); } });
+    a.forEach(function (x) { x.R = chSegs(x.c); });
+    return a;
+  }
   function chSumUpdate(R) {
     var n = 0, t = 0, bad = 0;
     R.segs.forEach(function (g, i) { if (g.ok) { n++; t += g.len; } if (g.err) bad++; var li = $('chRes' + i); if (li && li.closest) { var p = li.closest('.ch-p'); if (p) p.classList.toggle('bad', !!g.err); } });
     $('chSum').innerHTML = (n ? n + '本・計 ' + fmt(t) + 'mm' : '') + (bad ? '<span class="ch-sum-bad">⚠ ' + bad + '本 合いません</span>' : '');
-    $('chToList').disabled = !n;
+    $('chToList').disabled = !n && !chAll().some(function (x) { return x.R.segs.some(function (g) { return g.ok; }); });
   }
   function chRefBtn(i, side, g) {
     var info = side === 'a' ? g.A : g.B, r = side === 'a' ? g.ra : g.rb, many = info.refs.length > 1;
@@ -3246,17 +3252,17 @@ button.fd-row:active { background: var(--surface-2); }
   $('chNext').addEventListener('click', function () { chStep(1); });
   $('chReset').addEventListener('click', function () { chains[st.sys] = null; chSave(); renderChain(); });
   $('chToList').addEventListener('click', function () {
-    var c = chain(), R = chSegs(c), added = 0;
-    R.segs.forEach(function (g, i) {
-      if (!g.ok) return;
+    var added = 0, left = 0;
+    chAll().forEach(function (x) { x.R.segs.forEach(function (g, i) {
+      if (!g.ok) { if (!(g.direct && g.L1 === undefined)) left++; return; }
       var oa = g.A.o, ob = g.B.o, ml = chMeasNameG(g);
       st.cuts.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + i, sys: st.sys, size: g.size,
         an: oa.name + (oa.grp === 'red' ? oa.vl : ''), bn: ob.name + (ob.grp === 'red' ? ob.vl : ''),
-        cc: r1(g.cc), len: g.len, qty: 1, memo: (c.nodes.length > 2 ? 'つなぎ ' + (i + 1) + '本目' : ''), mode: g.mode === 'off' ? 'off45' : 'cc', off: g.mode === 'off' ? r1(g.off) : null, ml: ml !== '芯々' && g.mode !== 'off' ? ml + fmt(g.m) : ''});
+        cc: r1(g.cc), len: g.len, qty: 1, memo: (x.nm || x.c.nodes.length > 2 ? (x.nm || 'つなぎ ') + (i + 1) + '本目' : ''), mode: g.mode === 'off' ? 'off45' : 'cc', off: g.mode === 'off' ? r1(g.off) : null, ml: ml !== '芯々' && g.mode !== 'off' ? ml + fmt(g.m) : ''});
       added++;
-    });
+    }); });
     renderList(); save();
-    toast(added ? added + '本を切断リストに追加しました' : '追加できる管がありません');
+    toast((added ? added + '本を切断リストに追加しました' : '追加できる管がありません') + (added && left ? '（あと' + left + '本は、寸法がまだか合わないので入れていません）' : ''));
   });
   $('fdims').addEventListener('click', function (e) { var b = e.target.closest('[data-fw]'); if (b) openFit(b.getAttribute('data-fw')); });
   $('fitX').addEventListener('click', closeFit);
