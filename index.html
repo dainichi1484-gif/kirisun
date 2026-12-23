@@ -320,6 +320,14 @@ tr.muted th, tr.muted td { color: var(--ink-2); }
 .cf-lb { cursor: pointer; }
 .cf-add { cursor: pointer; } .cf-add circle { fill: var(--sel); } .cf-add path { stroke: var(--sel-ink); stroke-width: 2.4; stroke-linecap: round; fill: none; }
 .cf-del circle { fill: var(--bg); stroke: var(--ink-2); stroke-width: 1.5; } .cf-del path { stroke: var(--ink); }
+.cf-ghost { cursor: pointer; } .cf-gh { stroke: var(--ink-2); stroke-opacity: .28; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.cf-gh-hit { stroke: transparent; stroke-width: 26; fill: none; } .cf-gh-n { fill: var(--bg); stroke: var(--ink-2); stroke-opacity: .45; stroke-width: 2; }
+.cf-gh-t { font-family: var(--font-ui); font-size: 12px; font-weight: 700; fill: var(--ink-2); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.cf-bradd circle { fill: var(--bg); stroke: var(--sel); stroke-width: 2; } .cf-bradd path { stroke: var(--ink); }
+.ch-routes { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 8px 0; }
+.ch-rt { border: 1.5px solid var(--line, #c9ccc4); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: 700 13px/1.2 var(--font-ui); display: inline-flex; gap: 6px; align-items: baseline; }
+.ch-rt small { font-weight: 500; font-size: 11px; color: var(--ink-2); } .ch-rt.on { background: var(--ink); color: var(--bg); border-color: var(--ink); } .ch-rt.on small { color: var(--bg); opacity: .75; }
+.ch-rt-del { margin-left: auto; color: var(--danger); border-color: transparent; background: transparent; font-weight: 600; }
 .cf-addl { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 4; fill: none; }
 .cf-ref2 { cursor: pointer; } .cf-ref2 rect { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.2; }
 .cf-ref2 text { font-family: var(--font-ui); font-size: 12px; font-weight: 700; fill: var(--ink); }
@@ -555,7 +563,7 @@ button.fd-row:active { background: var(--surface-2); }
         <button type="button" class="sz-btn" id="chNext" aria-label="最初の管をひとつ太い径にする">›</button>
         <span class="ch-sys" id="chSys"></span>
       </div>
-      <div class="ch-fig" id="chFigBox"><svg class="ch-svg" id="chFig" role="img" aria-label="つないだ継手と管の図"></svg>
+      <div class="ch-fig" id="chFigBox"><div class="ch-routes" id="chRoutes" hidden></div><svg class="ch-svg" id="chFig" role="img" aria-label="つないだ継手と管の図"></svg>
         <div class="ch-ed" id="chEd" hidden>
           <div class="ch-ed-r"><span class="ch-ed-l" id="chEdL"></span><input id="chEdIn" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-labelledby="chEdL"><span class="ch-ed-u">mm</span><button type="button" class="ch-ed-ok" id="chEdOk">決定</button></div>
           <div class="ch-ed-r2" id="chEdRefs"></div>
@@ -1600,10 +1608,50 @@ button.fd-row:active { background: var(--surface-2); }
     while (c.modes.length < k) c.modes.push('cc');
     c.segs.length = k; c.refs.length = k; c.modes.length = k;
   }
-  function chain() {
+  function chMain() {
     var c = chains[st.sys];
     if (!c || !Array.isArray(c.nodes) || c.nodes.length < 2) c = chains[st.sys] = {p1: size(), nodes: [{k: 'L'}, {k: 'L'}], segs: [''], refs: [['c', 'c']]};
+    chFix(c);
+    c.nodes.forEach(function (n) { if (!n.id) n.id = Math.random().toString(36).slice(2, 9); });
+    if (!Array.isArray(c.br)) c.br = [];
+    if (typeof c.act !== 'number') c.act = -1;
+    return c;
+  }
+  // 枝：チーズ・Yの空いている口から伸ばす配管（本線の継手の id で付く）
+  function chBrAt(m, b) { for (var i = 1; i < m.nodes.length; i++) if (m.nodes[i].id === b.at) return i; return -1; }
+  function chBrSync(m, bi) {   // 枝の始まり（＝本線のチーズの空いた口）を本線に合わせる。合わなくなった枝は外す
+    var b = m.br[bi]; if (!b || !b.ch) { m.br.splice(bi, 1); return null; }
+    var i = chBrAt(m, b), fr = i > 0 ? chFree(m, i) : null;
+    if (!fr) { m.br.splice(bi, 1); if (m.act >= m.br.length) m.act = -1; return null; }
+    var c = b.ch;
+    if (!Array.isArray(c.nodes) || c.nodes.length < 2) c.nodes = [{k: fr.key}, {k: 'L'}];
+    c.p1 = fr.size; c.nodes[0].k = fr.key; delete c.nodes[0].flip;
     chFix(c); return c;
+  }
+  function chain() {
+    var m = chMain();
+    if (m.act >= 0) { var b = chBrSync(m, m.act); if (b) return b; m.act = -1; }
+    return m;
+  }
+  function chSet(nc) {   // 作り直した道（コピー）を戻す
+    var m = chMain();
+    if (m.act >= 0 && m.br[m.act]) { m.br[m.act].ch = nc; return; }
+    nc.br = m.br; nc.act = m.act; chains[st.sys] = nc;
+  }
+  function chFree(c, i) {   // 本線の継手 i の空いている口 {key, size, opp}
+    var n = c.nodes[i]; if (!n || i <= 0 || i >= c.nodes.length) return null;
+    var ps = partners(n.p, n.k).filter(function (x) { return !x.direct; }), f0 = famOf(n.k);
+    if (i === c.nodes.length - 1) {   // 終わりの継手：「＋」で続ける口（1番目）以外の口
+      if (ps.length >= 2) return {key: ps[1].key, size: ps[1].size};
+      if (ps.length === 1 && (/^(Tbr|DTbr|Yb|LTb)$/.test(f0) || /^(RT|RDT):.*:br$/.test(n.k))) return {key: ps[0].key, size: ps[0].size, opp: true};
+      return null;
+    }
+    if (!n.out || n.out === 'SPIG') return null;
+    var rest = ps.filter(function (x) { return x.key !== n.out; });
+    if (rest.length) return {key: rest[0].key, size: rest[0].size};
+    var f = famOf(n.k);
+    if (/^(Tbr|DTbr|Yb|LTb)$/.test(f) || /^(RT|RDT):.*:br$/.test(n.k)) return {key: n.out, size: n.os, opp: true};
+    return null;
   }
   function chPort(o, szs) {   // 口の名前（主管・枝・短い側…）
     var t = o.sub || '', w = /枝/.test(t) ? '枝' : (/主管.*短い|短い側/.test(t) ? '短い側' : (/主管.*長い|長い側/.test(t) ? '長い側' : (/主管/.test(t) ? '主管' : (/受口/.test(t) ? '受口' : (/内差/.test(t) ? '内差' : '')))));
@@ -1676,15 +1724,24 @@ button.fd-row:active { background: var(--surface-2); }
           if (fl) v0 = [v0[0], -v0[1]];
           var c0 = Math.cos(th), s0 = Math.sin(th);
           out[i].fx = v0[0] * c0 - v0[1] * s0; out[i].fy = v0[0] * s0 + v0[1] * c0;
+          var frl = (c.br && !first) ? chFree(c, i) : null;
+          if (frl) {
+            var fol = chFind(frl.size, frl.key), vbl = frl.opp ? [-v0[0], -v0[1]] : (fol ? chOutVec(o, fol) : null);
+            if (vbl && !frl.opp && fl) vbl = [vbl[0], -vbl[1]];
+            if (vbl) { out[i].bx = vbl[0] * c0 - vbl[1] * s0; out[i].by = vbl[0] * s0 + vbl[1] * c0; }
+          }
         }
         return;
       }
       if (!first) {
         var oo = chFind(n.os, n.out), v = chOutVec(o, oo);
         turn = Math.round(Math.acos(Math.max(-1, Math.min(1, -v[0]))) * 180 / Math.PI);
-        if (fl) v = [v[0], -v[1]];
+        var fr = c.br ? chFree(c, i) : null, vb = null;
+        if (fr) { var fo = chFind(fr.size, fr.key); vb = fr.opp ? [-v[0], -v[1]] : (fo ? chOutVec(o, fo) : null); }
+        if (fl) { v = [v[0], -v[1]]; if (vb) vb = [vb[0], -vb[1]]; }
         var cs = Math.cos(th), sn = Math.sin(th);
         hx = v[0] * cs - v[1] * sn; hy = v[0] * sn + v[1] * cs;
+        if (vb) { out[i].bx = vb[0] * cs - vb[1] * sn; out[i].by = vb[0] * sn + vb[1] * cs; }
       }
       out[i].turn = turn;
       var cc = ccs[i], L = n.out === 'SPIG' ? 46 : (cc > 0 && maxc > 0 ? Math.max(110, 200 * cc / maxc) : 130);
@@ -1890,9 +1947,11 @@ button.fd-row:active { background: var(--surface-2); }
   var CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
   function chNo(i) { return i < 20 ? CIRC.charAt(i) : '(' + (i + 1) + ')'; }
   function chFigure(c, R) {
-    var geo = R.geo, s = '', top = '', tags = '', xs = [], ys = [];
+    var geo = chToMain(c, R.geo), s = '', top = '', tags = '', xs = [], ys = [];
     function pt(x, y) { xs.push(x); ys.push(y); return P(x, y); }
     geo.forEach(function (g) { xs.push(g.x); ys.push(g.y); });
+    var gh = chGhosts(c, geo); s += gh.svg; top += gh.top; tags += gh.tags; xs.push.apply(xs, gh.xs); ys.push.apply(ys, gh.ys);
+    chRoutes();
     var pmax = 0; for (var k = 1; k < c.nodes.length; k++) if (c.nodes[k].p > pmax) pmax = c.nodes[k].p;
     function pw(i) { var z = c.nodes[i + 1] ? c.nodes[i + 1].p : pmax; return pmax ? 7 * (0.5 + 0.5 * z / pmax) : 7; }
     for (var i = 0; i < geo.length - 1; i++) {
@@ -1975,6 +2034,16 @@ button.fd-row:active { background: var(--surface-2); }
         xs.push(qx - 18, qx + 18); ys.push(qy - 12, qy + 12);
       });
     });
+    var sp = c.br ? chStartFree(c) : null, g0 = geo[0];
+    if (sp && g0) {   // 始まりの継手の手前に足す「＋」（ソケットなど）
+      var v0s = chOutVec(chFind(c.nodes[0].p, c.nodes[0].k), chFind(sp.size, sp.key));
+      if (g0.fl) v0s = [v0s[0], -v0s[1]];
+      var cs0 = Math.cos(g0.th || 0), sn0 = Math.sin(g0.th || 0), sx = v0s[0] * cs0 - v0s[1] * sn0, sy = v0s[0] * sn0 + v0s[1] * cs0;
+      var bx0 = g0.x + sx * 72, by0 = g0.y + sy * 72;
+      s += '<path class="cf-addl" d="M' + P(g0.x + sx * 28, g0.y + sy * 28) + 'L' + P(bx0 - sx * 14, by0 - sy * 14) + '"/>';
+      tags += '<g class="cf-add" data-caddstart="1"><circle cx="' + bx0.toFixed(1) + '" cy="' + by0.toFixed(1) + '" r="14"/><path d="M' + P(bx0 - 6, by0) + 'L' + P(bx0 + 6, by0) + 'M' + P(bx0, by0 - 6) + 'L' + P(bx0, by0 + 6) + '"/><title>手前に継手を足す</title></g>';
+      xs.push(bx0 - 16, bx0 + 16); ys.push(by0 - 16, by0 + 16);
+    }
     var lg = geo[geo.length - 1];
     if (lg && lg.fx !== undefined) {   // 次の継手を足す「＋」
       var ax = lg.x + lg.fx * 64, ay = lg.y + lg.fy * 64;
@@ -1998,6 +2067,75 @@ button.fd-row:active { background: var(--surface-2); }
     var fig = $('chFig');
     fig.setAttribute('viewBox', [x0, y0, w, h].map(function (v) { return Math.round(v); }).join(' '));
     fig.innerHTML = s + top + tags;
+  }
+  // ----- 枝分かれ：選んでいない道を薄く描く・枝の「＋」・道の切り替え -----
+  function chXf(ang, tx, ty) { var c = Math.cos(ang), s = Math.sin(ang); return function (p) { return [p[0] * c - p[1] * s + tx, p[0] * s + p[1] * c + ty]; }; }
+  function chGhostPath(pts, route, lab) {
+    var d = 'M' + pts.map(function (q) { return P(q[0], q[1]); }).join('L');
+    var h = '<g class="cf-ghost" data-croute="' + route + '"><path class="cf-gh-hit" d="' + d + '"/><path class="cf-gh" d="' + d + '"/>';
+    pts.forEach(function (q, k) { if (k > 0) h += '<circle class="cf-gh-n" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="6"/>'; });
+    var e = pts[pts.length - 1];
+    if (lab) h += '<text class="cf-gh-t" x="' + e[0].toFixed(1) + '" y="' + (e[1] - 14).toFixed(1) + '" text-anchor="middle">' + esc(lab) + '</text>';
+    return h + '<title>タップで「' + esc(lab) + '」に切り替え</title></g>';
+  }
+  function chBrGeo(b) { var c = b.ch; chFix(c); return chSegs(c).geo; }
+  function chGhosts(c, geo) {
+    var m = chMain(), out = {svg: '', top: '', tags: '', xs: [], ys: []};
+    for (var j = m.br.length - 1; j >= 0; j--) if (j !== m.act) chBrSync(m, j);
+    function add(pts, route, lab) { out.svg += chGhostPath(pts, route, lab); pts.forEach(function (q) { out.xs.push(q[0]); out.ys.push(q[1]); }); }
+    if (m.act < 0 || c === m) {
+      m.nodes.forEach(function (n, i) {
+        var g = geo[i]; if (!g || g.bx === undefined) return;
+        var bi = -1; m.br.forEach(function (b, j) { if (b.at === n.id) bi = j; });
+        if (bi >= 0) {
+          var f = chXf(Math.atan2(g.by, g.bx), g.x, g.y);
+          add(chBrGeo(m.br[bi]).map(function (q) { return f([q.x, q.y]); }), bi, '枝' + (bi + 1));
+        } else {   // 空いた口の「＋」＝枝を伸ばす
+          var ax = g.x + g.bx * 72, ay = g.y + g.by * 72;
+          out.svg += '<path class="cf-addl" d="M' + P(g.x + g.bx * 26, g.y + g.by * 26) + 'L' + P(ax - g.bx * 12, ay - g.by * 12) + '"/>';
+          out.tags += '<g class="cf-add cf-bradd" data-cbradd="' + i + '"><circle cx="' + ax.toFixed(1) + '" cy="' + ay.toFixed(1) + '" r="12"/><path d="M' + P(ax - 5, ay) + 'L' + P(ax + 5, ay) + 'M' + P(ax, ay - 5) + 'L' + P(ax, ay + 5) + '"/><title>ここから枝を伸ばす</title></g>';
+          out.xs.push(ax - 14, ax + 14); out.ys.push(ay - 14, ay + 14);
+        }
+      });
+      return out;
+    }
+    // 枝を選んでいるとき：本線とほかの枝を薄く（本線の向きのまま）
+    var mg = chSegs(m).geo;
+    add(mg.map(function (q) { return [q.x, q.y]; }), -1, '本線');
+    m.br.forEach(function (b, j) {
+      if (j === m.act) return;
+      var k = chBrAt(m, b), g = mg[k]; if (!g || g.bx === undefined) return;
+      var f = chXf(Math.atan2(g.by, g.bx), g.x, g.y);
+      add(chBrGeo(b).map(function (q) { return f([q.x, q.y]); }), j, '枝' + (j + 1));
+    });
+    return out;
+  }
+  function chToMain(c, geo) {   // 枝の図を、本線の図の向き・場所に合わせる
+    var m = chMain();
+    if (m.act < 0 || c === m) return geo;
+    var mg = chSegs(m).geo, ga = mg[chBrAt(m, m.br[m.act])];
+    if (!ga || ga.bx === undefined) return geo;
+    var a0 = Math.atan2(ga.by, ga.bx), cs = Math.cos(a0), sn = Math.sin(a0);
+    function r(x, y) { return [x * cs - y * sn, x * sn + y * cs]; }
+    return geo.map(function (g, gi) {
+      var o = {}; for (var k in g) o[k] = g[k];
+      var q = r(g.x, g.y); o.x = q[0] + ga.x; o.y = q[1] + ga.y; o.th = (g.th || 0) + a0;
+      [['hx', 'hy'], ['fx', 'fy'], ['bx', 'by']].forEach(function (pp) { if (g[pp[0]] !== undefined) { var v = r(g[pp[0]], g[pp[1]]); o[pp[0]] = v[0]; o[pp[1]] = v[1]; } });
+      if (gi === 0) { o.x = ga.x; o.y = ga.y; o.th = ga.th; o.fl = ga.fl; o.o = ga.o; }   // 枝の始まり＝本線のチーズ・Yそのもの（同じ向きで描く）
+      return o;
+    });
+  }
+  function chRoutes() {   // 図の上の「本線／枝1…」
+    var m = chMain(), el = $('chRoutes');
+    if (!m.br.length) { el.hidden = true; el.innerHTML = ''; return; }
+    var h = '<button type="button" class="ch-rt' + (m.act < 0 ? ' on' : '') + '" data-croute="-1">本線</button>';
+    m.br.forEach(function (b, j) { var i = chBrAt(m, b); h += '<button type="button" class="ch-rt' + (m.act === j ? ' on' : '') + '" data-croute="' + j + '">枝' + (j + 1) + '<small>' + (i + 1) + '個目から</small></button>'; });
+    el.innerHTML = h + '<button type="button" class="ch-rt ch-rt-del" data-crtdel="1"' + (m.act < 0 ? ' hidden' : '') + '>この枝を消す</button>'; el.hidden = false;
+  }
+  function chGo(route) {
+    var m = chMain(); if (route >= m.br.length) route = -1;
+    if (chEdI >= 0) chEdClose();
+    chActive = -1; m.act = route; chSave(); renderChain();
   }
   function chFamN(k) { var f = famOf(k); return f === 'IN' ? 'S' : f; }   // 径違いソケット・インクリーザ・レジューサはソケットの仲間
   function chOtherSz(a, key) {   // 径違い継手の反対側（図にない側）の径
@@ -2127,13 +2265,13 @@ button.fd-row:active { background: var(--surface-2); }
       $('szMsg').hidden = false;
       return;
     }
-    chains[st.sys] = pl.c; chSave(); closeSz(); renderChain();
+    chSet(pl.c); chSave(); closeSz(); renderChain();
     toast(chNo(i) + 'の管を ' + sizeLabel(st.sys, z) + ' にしました' + (pl.changed.length ? '（' + chFitNames(pl.c, pl.changed) + 'に変更）' : '（継手も' + sizeLabel(st.sys, z) + 'に）'));
   }
   function pickSzFix(z) {
     var i = szFor; if (i < 0) return;
     var fx = chSizeFix(chain(), i, z); if (!fx) return;
-    chains[st.sys] = fx.c; chSave(); closeSz(); renderChain();
+    chSet(fx.c); chSave(); closeSz(); renderChain();
     toast(chNo(i) + 'の管に' + fx.name + (fx.n > 1 ? 'を2つ' : 'を') + '入れました。' + (fx.seg ? (fx.n > 1 ? '元の寸法 ' + fx.seg + ' を分けて入れてください' : '元の寸法 ' + fx.seg + ' は通し寸法に入れたので、片方を入れれば残りが出ます') : '管が分かれたので、それぞれ寸法を入れてください'));
   }
   function chReveal(el) {   // 入力欄が上の図の裏やキーボードの下に隠れないようにスクロール
@@ -2992,7 +3130,22 @@ button.fd-row:active { background: var(--surface-2); }
     var t = e.target; if (!t.hasAttribute('data-cseg')) return;
     setTimeout(function () { if (chEdI >= 0) return; var a = document.activeElement; if (!a || !a.hasAttribute || !a.hasAttribute('data-cseg')) { chActive = -1; chRefresh(); } }, 0);
   });
+  $('chRoutes').addEventListener('click', function (e) {
+    var d = e.target.closest('[data-crtdel]');
+    if (d) { var m = chMain(); if (m.act >= 0) { m.br.splice(m.act, 1); chGo(-1); toast('枝を消しました'); } return; }
+    var rt = e.target.closest('[data-croute]'); if (rt) chGo(Number(rt.getAttribute('data-croute')));
+  });
   $('chFig').addEventListener('click', function (e) {
+    var rt = e.target.closest('[data-croute]');
+    if (rt) { chGo(Number(rt.getAttribute('data-croute'))); return; }
+    var ba = e.target.closest('[data-cbradd]');
+    if (ba) {
+      var m = chMain(), bn = m.nodes[Number(ba.getAttribute('data-cbradd'))], fr = chFree(m, Number(ba.getAttribute('data-cbradd')));
+      if (!bn || !fr) return;
+      m.br.push({at: bn.id, ch: {p1: fr.size, nodes: [{k: fr.key}, {k: 'L'}], segs: [''], refs: [['c', 'c']], modes: ['cc']}});
+      chGo(m.br.length - 1); toast('枝' + m.br.length + 'を作りました（' + (m.nodes.indexOf(bn) + 1) + '個目の継手から）'); return;
+    }
+    if (e.target.closest('[data-caddstart]')) { chAddStart(); return; }
     var ad = e.target.closest('[data-cadd],[data-cdellast]');
     if (ad && ad.hasAttribute('data-cdellast')) {
       var c0 = chain(), n0 = c0.nodes.length; if (n0 <= 2) return;
@@ -3046,6 +3199,24 @@ button.fd-row:active { background: var(--surface-2); }
     chRefresh();
   });
   $('chain').addEventListener('keydown', function (e) { if ((e.target.hasAttribute('data-cseg') || e.target.hasAttribute('data-ctot')) && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); e.target.blur(); } });
+  function chStartFree(c) {   // 始まりの継手の、管がついていない口 {key, size}
+    var n = c.nodes[0], ps = partners(n.p, n.k).filter(function (x) { return !x.direct; });
+    if (!ps.length) return null;
+    var m = String(n.k).split(':');
+    if (m.length === 3 && /^\d+$/.test(m[2])) { var oz = chOtherSz(n.p, n.k); return {key: m[0] + ':' + m[1] + ':' + oz, size: oz}; }
+    return {key: ps[0].key, size: ps[0].size};
+  }
+  function chAddStart() {   // 始まりの継手の手前に継手と管を足す
+    var c = chain(); if (!c.br) return;
+    var sp = chStartFree(c); if (!sp) { toast('この継手の手前には管をつなげません'); return; }
+    if (chEdI >= 0) chEdClose();
+    var n0 = c.nodes[0], oldK = n0.k;
+    n0.k = sp.key; n0.out = oldK; n0.outLab = ''; delete n0.flip;
+    c.p1 = sp.size;
+    c.nodes.unshift({k: 'L'}); c.segs.unshift(''); c.refs.unshift(['c', 'c']); c.modes.unshift('cc');
+    chFix(c); chSave(); renderChain();
+    openChainPick(0);
+  }
   function chAddEnd() {
     var c = chain(), ln = c.nodes[c.nodes.length - 1], ps = partners(ln.p, ln.k);
     if (!ps.length) { toast('この継手の先には管をつなげません'); return; }
