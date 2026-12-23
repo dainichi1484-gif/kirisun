@@ -146,6 +146,13 @@ button { cursor: pointer; }
 .d-ref.off .d-ref-bg { stroke: transparent; }
 .man-l { font-size: 12px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
 .dup { display: flex; flex-direction: column; gap: 10px; } .dup p { margin: 0 0 6px; font-size: 16px; line-height: 1.7; } .dup .btn-sec { min-height: 50px; font-size: 16px; } .dup .dup-go { background: var(--sel); color: var(--sel-ink); } .dup [hidden] { display: none; }
+.site-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.site-row button { appearance: none; min-height: 44px; max-width: 100%; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: 700 15px/1.3 var(--font-ui); overflow-wrap: anywhere; }
+.site-row [aria-pressed=true] { background: var(--sel); color: var(--sel-ink); border-color: var(--sel); } .site-row small { margin-left: 6px; font-size: 12px; font-weight: 500; opacity: .75; } .site-row .site-add { border-style: dashed; border-color: var(--ink-2); background: transparent; }
+.sheet-bg.site-bg { align-items: flex-start; padding: calc(env(safe-area-inset-top, 0px) + 24px) 12px 0; } .sheet-bg.site-bg[hidden] { display: none; }
+.site-box { width: 100%; max-width: 480px; background: var(--bg); border-radius: 16px; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; } .site-box [hidden] { display: none; }
+.site-box h3 { margin: 0; font-size: 17px; } .site-box p { margin: 0; font-size: 15px; line-height: 1.7; } .site-box input { width: 100%; box-sizing: border-box; height: 52px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: 700 18px/1 var(--font-ui); }
+.site-box .btn-sec { min-height: 50px; font-size: 16px; flex: 1; } .site-box .go { background: var(--sel); color: var(--sel-ink); } .site-b { display: flex; gap: 8px; } .site-err { color: var(--danger); font-weight: 700; }
 .sheet-sz { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 4px 8px 12px; }
 .sheet-sz > span { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-right: 2px; }
 .d-edit { cursor: pointer; }
@@ -548,6 +555,10 @@ button.fd-row:active { background: var(--surface-2); }
     <p class="formula">切り寸法 ＝ 芯々寸法 − 端Aの引き寸法 − 端Bの引き寸法</p>
   </header>
 
+  <section class="site" aria-labelledby="l-site">
+    <div class="list-head"><h2 class="label" id="l-site">現場</h2><button type="button" class="btn-text" id="siteEdit">名前を変える・消す</button></div>
+    <div class="site-row" id="sites"></div>
+  </section>
   <section aria-labelledby="l-sys">
     <div class="list-head"><h2 class="label" id="l-sys">管の種類</h2><span class="sys-tip" id="sysTip">長押しで動かせます・左上が最初に開く管種</span></div>
     <div class="seg" id="sys"></div>
@@ -719,7 +730,7 @@ button.fd-row:active { background: var(--surface-2); }
 
   <footer class="notes">
     <p>継手の寸法はメーカーや品番で数mm違うことがあります。一覧にない継手やバルブは「手入力」にカタログの引き寸法（芯から管の差し込み端まで）を入れてください。</p>
-    <p>切断リストはこの端末のブラウザにだけ保存されます。</p>
+    <p>切断リストとつないだ図は、現場ごとに、この端末の中にだけ保存されます。</p>
   </footer>
 </main>
 
@@ -755,6 +766,17 @@ button.fd-row:active { background: var(--surface-2); }
     <div class="sheet-body"><div class="sz-grid" id="szBody"></div><p class="sz-msg" id="szMsg" role="alert" hidden></p></div>
   </div>
 </div>
+<div class="sheet-bg site-bg" id="siteBg" hidden>
+  <form class="site-box" id="siteForm" role="dialog" aria-modal="true" aria-labelledby="siteT" autocomplete="off">
+    <h3 id="siteT"></h3>
+    <div id="siteName"><input id="siteIn" maxlength="20" enterkeyhint="done" placeholder="例：八枝" aria-label="現場の名前"></div>
+    <p class="site-err" id="siteErr" role="alert" hidden></p>
+    <p id="siteAsk" hidden></p>
+    <div class="site-b"><button type="button" class="btn-sec" id="siteX">やめる</button><button type="submit" class="btn-sec go" id="siteOk">決定</button><button type="button" class="btn-sec go" id="siteDelYes" hidden>消す</button></div>
+    <button type="button" class="btn-text danger" id="siteDel">この現場を消す</button>
+  </form>
+</div>
+
 <div class="sheet-bg" id="dupBg" hidden>
   <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="dupTitle" aria-describedby="dupMsg">
     <div class="sheet-head"><h3 id="dupTitle">もう入れてあります</h3></div>
@@ -1334,6 +1356,11 @@ button.fd-row:active { background: var(--surface-2); }
     if (Array.isArray(o.cuts)) st.cuts = o.cuts.filter(function (c) { return c && SYS[c.sys] && typeof c.len === 'number' && typeof c.qty === 'number'; });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  var SITE_KEY = 'kirisun-sites-v1', SITE_NONE = '現場名なし', sites = null;
+  try { sites = JSON.parse(localStorage.getItem(SITE_KEY) || 'null'); } catch (e) { sites = null; }
+  if (!sites || !Array.isArray(sites.list) || !sites.list.some(function (x) { return x && x.id === sites.cur; })) sites = {cur: 's0', list: [{id: 's0', name: SITE_NONE}], data: {}};
+  if (!sites.data || typeof sites.data !== 'object') sites.data = {};
+  function siteCuts(a) { return Array.isArray(a) ? a.filter(function (c) { return c && SYS[c.sys] && typeof c.len === 'number' && typeof c.qty === 'number'; }) : []; }
 
   // ===== ユーティリティ =====
   var $ = function (id) { return document.getElementById(id); };
@@ -2969,6 +2996,7 @@ button.fd-row:active { background: var(--surface-2); }
     return {n: n, m: (mm / 1000).toFixed(2)};
   }
   function renderList() {
+    renderSites();
     var has = st.cuts.length > 0;
     $('listEmpty').hidden = has;
     $('cuts').hidden = !has;
@@ -3336,7 +3364,7 @@ button.fd-row:active { background: var(--surface-2); }
     renderList(); save();
   });
   function listText() {
-    var lines = ['切断リスト'];
+    var lines = ['切断リスト' + (siteNamed() ? '（' + siteCur().name + '）' : '')];
     st.cuts.forEach(function (c) {
       var pre = (c.mode === 'off45' || c.mode === 'off90') && c.off != null ? '　' + (c.mode === 'off45' ? '45°' : '90°') + '振り 離れ' + fmt(c.off) : '';
       lines.push(SYS[c.sys].short + ' ' + sizeLabel(c.sys, c.size) + '　' + fmt(c.len) + 'mm ×' + c.qty + pre + (c.memo ? '　' + c.memo : ''));
@@ -3719,6 +3747,83 @@ button.fd-row:active { background: var(--surface-2); }
     var c = chain(), ti = chTarget();
     c.segs[ti] = String(v); chTotLink(c, ti); chSave(); renderChain(); closeCalc();
     toast(chNo(ti) + 'の管の寸法に ' + fmt(v) + ' を入れました');
+  });
+
+  // ===== 現場ごとに分ける =====
+  // 選んでいる現場の分は今までの場所（st・chains）に、ほかの現場の分は SITE_KEY にしまう
+  function siteCur() { return sites.list.filter(function (x) { return x.id === sites.cur; })[0]; }
+  function siteNamed() { return sites.list.length > 1 || siteCur().name !== SITE_NONE; }
+  function siteStore(o) { try { localStorage.setItem(SITE_KEY, JSON.stringify(o)); return true; } catch (e) { toast('保存できませんでした。スマホの空きを確かめてください'); return false; } }
+  function siteQty(id) {
+    var c = id === sites.cur ? st.cuts : ((sites.data[id] || {}).cuts || []), n = 0;
+    c.forEach(function (x) { n += x.qty; }); return n;
+  }
+  function renderSites() {
+    $('sites').innerHTML = sites.list.map(function (x) {
+      var n = siteQty(x.id);
+      return '<button type="button" data-site="' + esc(x.id) + '" aria-pressed="' + (x.id === sites.cur) + '">' + esc(x.name) + (n ? '<small>' + n + '本</small>' : '') + '</button>';
+    }).join('') + '<button type="button" class="site-add" data-siteadd="1">＋ 現場</button>';
+    $('l-list').textContent = '切断リスト' + (siteNamed() ? '（' + siteCur().name + '）' : '');
+  }
+  function siteGo(id, next, drop) {   // next：切り替えたあとの現場の一覧、drop：今の現場を消す
+    var data = {}, k;
+    for (k in sites.data) data[k] = sites.data[k];
+    if (drop) delete data[sites.cur];
+    else data[sites.cur] = {cuts: st.cuts, chains: chains, sys: st.sys, segs: st.segs, segMemo: st.segMemo};
+    var d = data[id] || {}, o = {cur: id, list: next || sites.list, data: data};
+    if (!siteStore(o)) return false;
+    if (chEdI >= 0) chEdClose();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    sites = JSON.parse(JSON.stringify(o)); d = JSON.parse(JSON.stringify(d));
+    st.cuts = siteCuts(d.cuts); st.segs = Array.isArray(d.segs) ? d.segs : []; st.segMemo = d.segMemo || '';
+    chains = d.chains && typeof d.chains === 'object' ? d.chains : {}; chActive = -1; chLast = -1;
+    if (SYS[d.sys] && d.sys !== st.sys) keepTypes(function () { st.sys = d.sys; });
+    $('clearBtn').hidden = false; $('clearConfirm').hidden = true; $('copyFallback').hidden = true;
+    save(); chSave(); renderAll(); renderChain();
+    return true;
+  }
+  var siteMode = '';
+  function siteOpen(mode) {
+    siteMode = mode; var add = mode === 'add', c = siteCur();
+    $('siteT').textContent = add ? '現場を足す' : '「' + c.name + '」';
+    $('siteIn').value = add || c.name === SITE_NONE ? '' : c.name;
+    $('siteName').hidden = false; $('siteOk').hidden = false; $('siteDelYes').hidden = true; $('siteAsk').hidden = true; $('siteErr').hidden = true;
+    $('siteDel').hidden = add || sites.list.length < 2;
+    $('siteBg').hidden = false; $('siteIn').focus();
+  }
+  function siteClose() { $('siteBg').hidden = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+  $('sites').addEventListener('click', function (e) {
+    if (e.target.closest('[data-siteadd]')) { siteOpen('add'); return; }
+    var b = e.target.closest('[data-site]'); if (!b) return;
+    var id = b.getAttribute('data-site'); if (id === sites.cur) return;
+    if (siteGo(id)) toast('「' + siteCur().name + '」に切り替えました');
+  });
+  $('siteEdit').addEventListener('click', function () { siteOpen('edit'); });
+  $('siteX').addEventListener('click', siteClose);
+  $('siteBg').addEventListener('click', function (e) { if (e.target === $('siteBg')) siteClose(); });
+  $('siteBg').addEventListener('keydown', function (e) { if (e.key === 'Escape') siteClose(); });
+  $('siteForm').addEventListener('submit', function (e) {
+    e.preventDefault(); if ($('siteOk').hidden) return;
+    var nm = $('siteIn').value.trim().slice(0, 20), add = siteMode === 'add';
+    var er = !nm ? '現場の名前を入れてください' : (sites.list.some(function (x) { return x.name === nm && (add || x.id !== sites.cur); }) ? '同じ名前の現場があります' : '');
+    $('siteErr').textContent = er; $('siteErr').hidden = !er; if (er) return;
+    if (add) {
+      var id = 's' + Date.now().toString(36);
+      if (siteGo(id, sites.list.concat([{id: id, name: nm}]))) { siteClose(); toast('「' + nm + '」を足しました'); }
+    } else {
+      var o = {cur: sites.cur, data: sites.data, list: sites.list.map(function (x) { return x.id === sites.cur ? {id: x.id, name: nm} : x; })};
+      if (siteStore(o)) { sites = o; renderSites(); siteClose(); toast('「' + nm + '」に変えました'); }
+    }
+  });
+  $('siteDel').addEventListener('click', function () {
+    $('siteName').hidden = true; $('siteOk').hidden = true; $('siteDel').hidden = true; $('siteErr').hidden = true;
+    var n = siteQty(sites.cur);
+    $('siteAsk').textContent = 'この現場の切断リスト（' + n + '本）と、つないだ図が全部消えます。元には戻せません。消しますか？';
+    $('siteAsk').hidden = false; $('siteDelYes').hidden = false; $('siteX').focus();
+  });
+  $('siteDelYes').addEventListener('click', function () {
+    var nm = siteCur().name, rest = sites.list.filter(function (x) { return x.id !== sites.cur; });
+    if (rest.length && siteGo(rest[0].id, rest, true)) { siteClose(); toast('「' + nm + '」を消しました'); }
   });
 
   // ===== 起動 =====
