@@ -368,6 +368,10 @@ body:not(.full) .kp button { padding: 11px 0; }
 .vd-re { appearance: none; border: 0; background: none; padding: 2px 4px; text-decoration: underline; color: var(--ink-2); font: 600 11px/1 var(--font-ui); }
 .ch-ed-voice.bad { background: rgba(216, 59, 45, .12); color: var(--danger); }
 #chFig, #chFig text { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.vk { display: flex; gap: 6px; align-items: center; }
+.vk input { flex: 1; min-width: 0; height: 48px; border: 2px solid var(--focus, #3478f6); border-radius: 10px; padding: 0 12px; font: 700 18px/1 var(--font-ui); background: var(--bg); color: var(--ink); }
+.vk-x { appearance: none; border: 0; background: var(--surface-2, #e4e6e0); border-radius: 10px; height: 48px; padding: 0 10px; font: 700 12px/1.2 var(--font-ui); color: var(--ink); }
+body.vmode .kp, body.vmode #chEdRefs { display: none; }
 .kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
 .kp button { appearance: none; border: 0; background: var(--surface, #fff); box-shadow: 0 0 0 1px var(--line, #d0d3cb); border-radius: 12px; padding: 13px 0; font: 700 22px/1 var(--font-ui); color: var(--ink); touch-action: manipulation; }
 .kp button:active { background: var(--surface-2, #e4e6e0); }
@@ -612,6 +616,7 @@ button.fd-row:active { background: var(--surface-2); }
         <div class="ch-ed" id="chEd" hidden>
           <div class="ch-ed-r"><span class="ch-ed-l" id="chEdL"></span><input id="chEdIn" readonly inputmode="none" autocomplete="off" enterkeyhint="done" aria-labelledby="chEdL"><span class="ch-ed-u">mm</span><button type="button" class="ch-ed-mic" id="chEdMic" aria-label="声で入れる">🎤</button><button type="button" class="ch-ed-ok" id="chEdOk">決定</button></div>
           <div class="ch-ed-voice" id="chEdVoice" hidden></div>
+          <div class="vk" id="vk" hidden><input id="vkIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="キーボードの🎤を押して話す（例：芯面300）"><button type="button" id="vkX" class="vk-x">数字ボタン</button></div>
           <div class="ch-ed-r2" id="chEdRefs"></div>
           <div class="ch-ed-res" id="chEdRes" aria-live="polite"></div>
           <div class="kp" id="kp"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="." class="kp-x">.</button><button type="button" data-k="0">0</button><button type="button" data-k="bs" class="kp-x" aria-label="1文字消す">⌫</button></div>
@@ -2388,7 +2393,7 @@ button.fd-row:active { background: var(--surface-2); }
     chEdI = i; chActive = i; chLast = i;
     $('chEd').hidden = false; $('chFigBox').classList.add('editing');
     $('chEdIn').value = c.segs[i]; kpFresh = true; document.body.classList.add('ed-on');
-    if (!voiceRec) $('chEdVoice').hidden = true;
+    if (!document.body.classList.contains('vmode')) $('chEdVoice').hidden = true;
     chRefresh();
     if (!document.body.classList.contains('full')) { var fb = $('chFigBox').getBoundingClientRect(); if (fb.top < 0 || fb.top > 80) window.scrollBy(0, fb.top - 8); }
     try { $('chEdIn').focus({preventScroll: true}); } catch (e) { $('chEdIn').focus(); }
@@ -2405,7 +2410,7 @@ button.fd-row:active { background: var(--surface-2); }
   }
   function chEdClose() {
     if (chEdI < 0) return;
-    chEdI = -1; chActive = -1; $('chEd').hidden = true; $('chFigBox').classList.remove('editing'); document.body.classList.remove('ed-on');
+    chEdI = -1; chActive = -1; $('chEd').hidden = true; $('chFigBox').classList.remove('editing'); document.body.classList.remove('ed-on'); voiceEnd();
     chRefresh();
   }
   function chCycleRef(si, side) {
@@ -3305,37 +3310,28 @@ button.fd-row:active { background: var(--surface-2); }
     return '';
   }
   var voiceRec = null;
+  // 声の入力：iPhoneのキーボードの音声入力（🎤）で話した文字を読み取る
+  var vkTm = 0;
   function voiceStart() {
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, box = $('chEdVoice'), mic = $('chEdMic');
-    function say(t, bad) { box.hidden = false; box.textContent = t; box.classList.toggle('bad', !!bad); }
-    if (!SR) { say('この画面では声の入力が使えません（Safari・Chromeで開くと使える場合があります）', true); return; }
-    if (voiceRec) { try { voiceRec.stop(); } catch (e) {} return; }
-    var rec = new SR(); voiceRec = rec;
-    rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 5;   // iPhoneのSafariは continuous だと聞き取らないことがある
-    mic.classList.add('on'); say('🎤 聞いています…　数字だけ（例「500」）、測り方を変えるときは「芯面300」「離れ150」');
-    var finals = '', interim = '', alt = [], done = false, quiet = 0, lastErr = '', t0 = Date.now(), cap = setTimeout(function () { try { rec.stop(); } catch (e) {} }, 8000);
-    function finish() {
-      if (done) return; done = true; clearTimeout(cap); clearTimeout(quiet);
-      var cands = [finals + interim].concat(alt), hit = null, heard = cands[0];
-      for (var k = 0; k < cands.length && !hit; k++) if (cands[k]) { hit = voiceParse(cands[k]); if (hit) heard = cands[k]; }
-      if (!heard) { say('声が聞こえませんでした（' + (lastErr || '無音') + '・' + ((Date.now() - t0) / 1000).toFixed(1) + '秒）。もう一度長押しか🎤を押してください', true); return; }
-      if (!hit) { say('聞き取り：「' + heard + '」　数字が分かりませんでした。もう一度ゆっくり言ってください', true); return; }
-      voiceDone(heard, hit);
-    }
-    rec.onresult = function (ev) {
-      interim = '';
-      for (var r = ev.resultIndex || 0; r < ev.results.length; r++) {
-        var res = ev.results[r];
-        if (res.isFinal || res.isFinal === undefined) { finals += res[0].transcript; for (var a = 1; a < res.length; a++) alt.push(res[a].transcript); }
-        else interim += res[0].transcript;
-      }
-      var now = finals + interim; say('🎤 「' + now + '」');
-      clearTimeout(quiet);   // 話し終わって少し静かになったら決める
-      if (voiceParse(now)) quiet = setTimeout(function () { try { rec.stop(); } catch (e) {} finish(); }, 900);
-    };
-    rec.onerror = function (ev) { lastErr = ev.error; if (ev.error === 'no-speech' || ev.error === 'aborted') return; done = true; clearTimeout(cap); say(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'マイクが使えません。設定でマイクを許可してください' : (ev.error === 'no-speech' ? '声が聞こえませんでした。もう一度🎤を押してください' : '声の入力でエラーが出ました（' + ev.error + '）'), true); };
-    rec.onend = function () { mic.classList.remove('on'); voiceRec = null; finish(); };
-    try { rec.start(); } catch (e) { mic.classList.remove('on'); voiceRec = null; say('声の入力を始められませんでした', true); }
+    if (chEdI < 0) return;
+    document.body.classList.add('vmode');
+    $('vk').hidden = false; var inp = $('vkIn'); inp.value = '';
+    var box = $('chEdVoice'); box.hidden = false; box.classList.remove('bad'); box.textContent = 'キーボードの🎤を押して「500」「芯面300」のように話してください';
+    try { inp.focus(); } catch (e) {}
+  }
+  function voiceEnd() { document.body.classList.remove('vmode'); $('vk').hidden = true; try { $('vkIn').blur(); } catch (e) {} }
+  function voiceTry(final) {
+    var t = $('vkIn').value.trim(); if (!t) return;
+    var hit = voiceParse(t);
+    if (!hit) { if (final) { var box = $('chEdVoice'); box.hidden = false; box.classList.add('bad'); box.textContent = '「' + t + '」　数字が分かりませんでした。直すか、もう一度話してください'; } return; }
+    voiceEnd(); voiceDone(t, hit);
+  }
+  $('vkIn').addEventListener('input', function () { clearTimeout(vkTm); vkTm = setTimeout(function () { voiceTry(false); }, 1300); });
+  $('vkIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(vkTm); voiceTry(true); } });
+  $('vkX').addEventListener('click', function () { voiceEnd(); $('chEdVoice').hidden = true; });
+  if (window.visualViewport) {   // キーボードが出ても入力欄が隠れないように、下の枠をキーボードの上に乗せる
+    var vvFix = function () { var vv = window.visualViewport, kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); $('chEd').style.bottom = (document.body.classList.contains('full') ? '' : kb + 'px'); };
+    window.visualViewport.addEventListener('resize', vvFix); window.visualViewport.addEventListener('scroll', vvFix);
   }
   var voicePend = '';
   function voiceDone(heard, hit) {
