@@ -2,7 +2,7 @@
 <script>(function(){var S=Storage.prototype,g=S.getItem,st=S.setItem,r=S.removeItem;function k(x){x=String(x);return(/^kirisun-/.test(x)&&x!=='kirisun-auth-v1'&&x!=='kirisun-device-v1')?'kirisun-test:'+x:x;}S.getItem=function(x){return g.call(this,k(x));};S.setItem=function(x,v){return st.call(this,k(x),v);};S.removeItem=function(x){return r.call(this,k(x));};})();</script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.scan { display: none !important; }
 </style>
-<title>配管切り寸法（お試し）</title>
+<title>配管切り寸法 2（お試し）</title>
 <meta name="description" content="配管の切り寸法を出す現場用の計算アプリ。継手をつなげて図で確認、最低カット寸法のチェック付き。電波がなくても使えます。">
 <meta name="theme-color" content="#EDEFEA">
 <link rel="manifest" href="manifest.webmanifest">
@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="切り寸法（試）">
+<meta name="apple-mobile-web-app-title" content="切り寸法2">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head><body>
 <style>@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/barlow-condensed-500.woff2) format("woff2")}@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-600.woff2) format("woff2")}@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-700.woff2) format("woff2")}</style>
@@ -586,7 +586,7 @@ button.fd-row:active { background: var(--surface-2); }
 
 <main class="wrap">
   <header class="top">
-    <h1>配管切り寸法</h1>
+    <h1>配管切り寸法 <span style="display:inline-block;background:#d83b2d;color:#fff;border-radius:8px;padding:1px 8px;font-size:.7em;vertical-align:middle">2・お試し</span></h1>
     <button type="button" class="menu-btn" id="menuBtn" aria-pressed="false">≡ 全部の機能</button>
     <p class="formula">切り寸法 ＝ 芯々寸法 − 端Aの引き寸法 − 端Bの引き寸法</p>
   </header>
