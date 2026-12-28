@@ -3274,7 +3274,7 @@ button.fd-row:active { background: var(--surface-2); }
     var val = jaNum(x.replace(/^[^0-9０-９〇零一二三四五六七八九十百千万]*/, '')); if (!(val > 0)) return null;
     var head = x.replace(/[0-9０-９〇零一二三四五六七八九十百千万.,点ミリmm]+.*$/, '').replace(/[、。，．]/g, '');
     if (/離れ/.test(head)) return {mode: 'off', refs: ['c', 'c'], val: val, label: '離れ'};
-    if (!head.replace(/[のはでをえー]/g, '')) return {keep: true, val: val, label: ''};   // 数字だけ：今の測り方のまま
+    if (!head.replace(/[のはでをえー]/g, '')) return {keep: true, val: val, label: ''};   // 数字だけ：芯々
     var W = '(?:(?:管|継手)の?)?(?:外面|内面|外|内|面|先端|端|先|口|芯)';
     var m = head.match(new RegExp('^(' + W + ')(々)?(?:から|と|〜|～|ー|まで|の)?(' + W + ')?(々)?'));
     if (!m) return {mode: 'cc', refs: ['c', 'c'], val: val, label: '芯々'};
@@ -3294,7 +3294,7 @@ button.fd-row:active { background: var(--surface-2); }
   function voiceApply(r) {
     var c = chain(), i = chEdI; if (i < 0) return '入れる管が選ばれていません';
     var g = chSegs(c).segs[i]; if (!g) return '';
-    if (r.keep) { /* 数字だけ：測り方は変えない */ }
+    if (r.keep) { c.refs[i] = ['c', 'c']; }   // 数字だけ：芯々に戻す（45°の「離れ」で入れているときは離れのまま）
     else if (r.mode === 'off') { if (!g.offOk) return 'この管は45°振りではないので「離れ」は使えません'; c.modes[i] = 'off'; c.refs[i] = ['c', 'c']; }
     else {
       if (c.modes[i] === 'off') c.modes[i] = 'cc';
