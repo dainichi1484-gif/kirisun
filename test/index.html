@@ -3236,8 +3236,10 @@ button.fd-row:active { background: var(--surface-2); }
     chRefresh();
   });
   // ===== 声で入れる：「芯々500」「芯面300」「芯の端250」「離れ150」 =====
-  function jaNum(t) {   // 「千五百」「1500」「212点5」→ 数
-    t = String(t).replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xFEE0); }).replace(/[,，]/g, '').replace(/[点．]/g, '.');
+  function hiraNum(t) { return String(t).replace(/[ひび]ゃく|ぴゃく/g, '百').replace(/[せぜ]ん/g, '千').replace(/じゅう|じゅっ|じっ/g, '十').replace(/きゅう/g, '九').replace(/なな|しち/g, '七').replace(/はっ|はち/g, '八').replace(/ろっ|ろく/g, '六').replace(/よん/g, '四').replace(/さん/g, '三').replace(/いっ|いち/g, '一').replace(/ご(?=[百十千]|$)/g, '五').replace(/に(?=[百十千]|$)/g, '二').replace(/てん/g, '点').replace(/まる|ぜろ|れい/g, '〇'); }
+  function jaNum(t) {   // 「千五百」「1500」「212点5」「ごひゃく」→ 数
+    t = String(t).replace(/[ひび]ゃく|ぴゃく/g, '百').replace(/[せぜ]ん/g, '千').replace(/じゅう|じゅっ|じっ/g, '十').replace(/きゅう/g, '九').replace(/なな|しち/g, '七').replace(/はっ|はち/g, '八').replace(/ろっ|ろく/g, '六').replace(/よん/g, '四').replace(/さん/g, '三').replace(/いっ|いち/g, '一').replace(/ご(?=[百十千]|$)/g, '五').replace(/に(?=[百十千]|$)/g, '二').replace(/てん/g, '点').replace(/まる|ぜろ|れい/g, '〇');
+    t = t.replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xFEE0); }).replace(/[,，]/g, '').replace(/[点．]/g, '.');
     var m = t.match(/\d+(\.\d+)?/); if (m) return parseFloat(m[0]);
     var dot = t.indexOf('.');
     if (dot > 0) { var ip = jaNum(t.slice(0, dot)), fp = t.slice(dot + 1).match(/^[〇零一二三四五六七八九]+/); if (ip >= 0 && fp) return parseFloat(ip + '.' + fp[0].split('').map(function (ch) { return '〇一二三四五六七八九'.indexOf(ch) >= 0 ? '〇一二三四五六七八九'.indexOf(ch) : 0; }).join('')); }
@@ -3266,6 +3268,7 @@ button.fd-row:active { background: var(--surface-2); }
     x = x.replace(new RegExp(PIPE + 'の?(?:外側|外面|外)', 'g'), '外').replace(new RegExp(PIPE + 'の?(?:内側|内面|内)', 'g'), '内').replace(new RegExp(PIPE + 'の?面', 'g'), '▲').replace(new RegExp(PIPE + 'の?芯', 'g'), '芯')
          .replace(new RegExp(FIT + 'の?(?:面|先端|先|端|口)', 'g'), '先').replace(new RegExp(FIT + 'の?芯', 'g'), '芯').replace(/外側/g, '外').replace(/内側/g, '内')
          .replace(/(^|[^外内])面/g, '$1◎').replace(/(^|[^外内])面/g, '$1◎');   // ◎＝ただの「面」、▲＝「管の面」（人によって意味が違う→1回目に聞いて覚える）
+    x = hiraNum(x);
     var val = jaNum(x.replace(/^[^0-9０-９〇零一二三四五六七八九十百千万]*/, '')); if (!(val > 0)) return null;
     var head = x.replace(/[0-9０-９〇零一二三四五六七八九十百千万.,点ミリmm]+.*$/, '');
     var VD = voiceDict(), ask = '';
@@ -3308,16 +3311,30 @@ button.fd-row:active { background: var(--surface-2); }
     if (!SR) { say('この画面では声の入力が使えません（Safari・Chromeで開くと使える場合があります）', true); return; }
     if (voiceRec) { try { voiceRec.stop(); } catch (e) {} return; }
     var rec = new SR(); voiceRec = rec;
-    rec.lang = 'ja-JP'; rec.interimResults = false; rec.maxAlternatives = 5;
-    mic.classList.add('on'); say('聞いています…「芯々 500」「芯面 300」「芯の端 250」「離れ 150」のように話してください');
-    rec.onresult = function (ev) {
-      var alts = ev.results[0], hit = null, heard = alts[0].transcript;
-      for (var k = 0; k < alts.length && !hit; k++) { hit = voiceParse(alts[k].transcript); if (hit) heard = alts[k].transcript; }
-      if (!hit) { say('聞き取り：「' + heard + '」　数字が分かりませんでした', true); return; }
+    rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 5;
+    mic.classList.add('on'); say('🎤 聞いています…　数字だけ（例「500」）、測り方を変えるときは「芯面300」「離れ150」');
+    var finals = '', interim = '', alt = [], done = false, quiet = 0, cap = setTimeout(function () { try { rec.stop(); } catch (e) {} }, 8000);
+    function finish() {
+      if (done) return; done = true; clearTimeout(cap); clearTimeout(quiet);
+      var cands = [finals + interim].concat(alt), hit = null, heard = cands[0];
+      for (var k = 0; k < cands.length && !hit; k++) if (cands[k]) { hit = voiceParse(cands[k]); if (hit) heard = cands[k]; }
+      if (!heard) { say('声が聞こえませんでした。もう一度長押しか🎤を押してください', true); return; }
+      if (!hit) { say('聞き取り：「' + heard + '」　数字が分かりませんでした。もう一度ゆっくり言ってください', true); return; }
       voiceDone(heard, hit);
+    }
+    rec.onresult = function (ev) {
+      interim = '';
+      for (var r = ev.resultIndex || 0; r < ev.results.length; r++) {
+        var res = ev.results[r];
+        if (res.isFinal || res.isFinal === undefined) { finals += res[0].transcript; for (var a = 1; a < res.length; a++) alt.push(res[a].transcript); }
+        else interim += res[0].transcript;
+      }
+      var now = finals + interim; say('🎤 「' + now + '」');
+      clearTimeout(quiet);   // 話し終わって少し静かになったら決める
+      if (voiceParse(now)) quiet = setTimeout(function () { try { rec.stop(); } catch (e) {} finish(); }, 900);
     };
-    rec.onerror = function (ev) { say(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'マイクが使えません。設定でマイクを許可してください' : (ev.error === 'no-speech' ? '声が聞こえませんでした。もう一度🎤を押してください' : '声の入力でエラーが出ました（' + ev.error + '）'), true); };
-    rec.onend = function () { mic.classList.remove('on'); voiceRec = null; };
+    rec.onerror = function (ev) { if (ev.error === 'no-speech' || ev.error === 'aborted') return; done = true; clearTimeout(cap); say(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'マイクが使えません。設定でマイクを許可してください' : (ev.error === 'no-speech' ? '声が聞こえませんでした。もう一度🎤を押してください' : '声の入力でエラーが出ました（' + ev.error + '）'), true); };
+    rec.onend = function () { mic.classList.remove('on'); voiceRec = null; finish(); };
     try { rec.start(); } catch (e) { mic.classList.remove('on'); voiceRec = null; say('声の入力を始められませんでした', true); }
   }
   var voicePend = '';
