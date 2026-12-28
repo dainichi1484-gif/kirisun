@@ -367,6 +367,7 @@ body:not(.full) .kp button { padding: 11px 0; }
 .vd-opts button { appearance: none; border: 0; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 9px 11px; font: 700 13px/1.2 var(--font-ui); }
 .vd-re { appearance: none; border: 0; background: none; padding: 2px 4px; text-decoration: underline; color: var(--ink-2); font: 600 11px/1 var(--font-ui); }
 .ch-ed-voice.bad { background: rgba(216, 59, 45, .12); color: var(--danger); }
+#chFig, #chFig text { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
 .kp button { appearance: none; border: 0; background: var(--surface, #fff); box-shadow: 0 0 0 1px var(--line, #d0d3cb); border-radius: 12px; padding: 13px 0; font: 700 22px/1 var(--font-ui); color: var(--ink); touch-action: manipulation; }
 .kp button:active { background: var(--surface-2, #e4e6e0); }
@@ -3361,13 +3362,14 @@ button.fd-row:active { background: var(--surface-2); }
     set(on); $('menuBtn').addEventListener('click', function () { set(!on); });
   })();
   (function () {   // 図の継手を長押し：継手の種類を選ぶ
-    var tm = 0, fired = false, sx = 0, sy = 0;
+    var tm = 0, fired = false, sx = 0, sy = 0, vArm = false;
     $('chFig').addEventListener('pointerdown', function (e) {
       fired = false; sx = e.clientX; sy = e.clientY;
       var lb = e.target.closest('.cf-lb[data-cpipe]');
       if (lb) {   // 寸法の文字を長押し：声で入れる
         var si = Number(lb.getAttribute('data-cpipe')), ms = lb.getAttribute('data-cmset');
-        tm = setTimeout(function () { fired = true; tm = 0; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} if (ms) chSetMode(si, ms); chEdOpen(si); voiceStart(); }, 520);
+        tm = setTimeout(function () { fired = true; tm = 0; vArm = true; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} if (ms) chSetMode(si, ms); chEdOpen(si);
+          var bx = $('chEdVoice'); bx.hidden = false; bx.classList.remove('bad'); bx.textContent = '指を離すと聞き取りを始めます'; }, 450);
         return;
       }
       var f = e.target.closest('[data-cflip]'); if (!f) return;
@@ -3375,6 +3377,8 @@ button.fd-row:active { background: var(--surface-2); }
       tm = setTimeout(function () { fired = true; tm = 0; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} if (chEdI >= 0) chEdClose(); openChainPick(i); }, 520);
     });
     function cancel() { if (tm) { clearTimeout(tm); tm = 0; } }
+    function lift() { cancel(); if (vArm) { vArm = false; voiceStart(); } }   // 指を離した瞬間（＝タップ扱い）にマイクを始める：iPhoneはこうしないと聞き取りが始まらない
+    document.addEventListener('touchend', lift, true); document.addEventListener('pointerup', lift, true);
     $('chFig').addEventListener('pointerup', cancel); $('chFig').addEventListener('pointercancel', cancel); $('chFig').addEventListener('pointerleave', cancel);
     $('chFig').addEventListener('pointermove', function (e) { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10) cancel(); });
     $('chFig').addEventListener('click', function (e) { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
