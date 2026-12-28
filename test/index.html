@@ -3310,48 +3310,65 @@ button.fd-row:active { background: var(--surface-2); }
     return '';
   }
   var voiceRec = null;
-  // 声の入力：寸法を押している間だけ録音 → 指を離すとサーバー（OpenAIの音声認識）で文字にして読み取る
-  var vrec = null, vstream = null, vchunks = [], vt0 = 0, vwant = false;
+  // 声の入力：寸法を押した瞬間から録音を始めておく（言い出しが切れないように）→ 長押しが決まれば使う／短いタップなら捨てる
+  // マイクは一度つないだら1分半つないだまま（毎回つなぎ直すと遅くて反応が悪いため）
+  var vrec = null, vstream = null, vchunks = [], vt0 = 0, vwant = false, vidle = 0, vgetting = null;
   function vsay(t, bad) { var box = $('chEdVoice'); box.hidden = false; box.textContent = t; box.classList.toggle('bad', !!bad); }
-  function voiceStart() {   // 長押しが決まったとき
-    if (chEdI < 0) return;
-    if (!window.kirisunToken) { vsay('声の入力は、ホーム画面のアプリ（ログインして使う方）で使えます', true); return; }
-    if (!navigator.mediaDevices || !window.MediaRecorder) { vsay('このスマホでは録音が使えません', true); return; }
-    if (!navigator.onLine) { vsay('電波がないので声の入力は使えません。数字ボタンで入れてください', true); return; }
+  function vOk() { return !!(window.kirisunToken && navigator.mediaDevices && window.MediaRecorder); }
+  function vEnsure() {
+    if (vstream && vstream.active) return Promise.resolve(vstream);
+    if (vgetting) return vgetting;
+    vgetting = navigator.mediaDevices.getUserMedia({audio: true}).then(function (st) { vstream = st; vgetting = null; return st; }, function (e) { vgetting = null; throw e; });
+    return vgetting;
+  }
+  function vIdle() { clearTimeout(vidle); vidle = setTimeout(vRelease, 90000); }
+  function vRelease() { if (vrec) return; if (vstream) { vstream.getTracks().forEach(function (t) { t.stop(); }); vstream = null; } }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) vRelease(); });
+  function vRecStart() {   // 押した瞬間：こっそり録音開始
+    if (!vOk() || vrec || !navigator.onLine) return;
     vwant = true; vchunks = [];
-    document.body.classList.add('rec-on'); vsay('🔴 録音中…　話し終わったら指を離す');
-    var go = function (st) {
-      if (!vwant) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
-      vstream = st;
+    vEnsure().then(function (st) {
+      if (!vwant || vrec) return;
       var mt = MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
       try { vrec = mt ? new MediaRecorder(st, {mimeType: mt}) : new MediaRecorder(st); } catch (e) { vrec = new MediaRecorder(st); }
       vrec.ondataavailable = function (e) { if (e.data && e.data.size) vchunks.push(e.data); };
-      vrec.onstop = voiceSend;
-      vrec.start(); vt0 = Date.now();
-    };
-    if (vstream && vstream.active) go(vstream);
-    else navigator.mediaDevices.getUserMedia({audio: true}).then(go).catch(function (e) {
-      vwant = false; document.body.classList.remove('rec-on');
-      vsay(e && e.name === 'NotAllowedError' ? 'マイクが許可されていません。許可してから、もう一度長押ししてください' : 'マイクを使えませんでした（' + (e && e.name) + '）', true);
+      vrec.start(); vt0 = Date.now(); vIdle();
+    }).catch(function (e) {
+      vwant = false;
+      if (document.body.classList.contains('rec-on')) { document.body.classList.remove('rec-on'); vsay(e && e.name === 'NotAllowedError' ? 'マイクが許可されていません。許可してから、もう一度長押ししてください' : 'マイクを使えませんでした（' + (e && e.name) + '）', true); }
     });
   }
-  function voiceStop() {   // 指を離したとき
-    if (!vwant) return; vwant = false; document.body.classList.remove('rec-on');
-    if (vrec && vrec.state === 'recording') { if (Date.now() - vt0 < 500) { vsay('短すぎました。押したまま話して、話し終わってから指を離してください', true); vrec.onstop = null; } try { vrec.stop(); } catch (e) {} }
+  function vRecCancel() {   // 短いタップだった：捨てる
+    vwant = false; if (vrec) { var r = vrec; vrec = null; r.onstop = null; try { r.stop(); } catch (e) {} }
   }
-  function voiceSend() {
-    var mt = (vrec && vrec.mimeType) || 'audio/mp4', blob = new Blob(vchunks, {type: mt}), si = chEdI;
-    vrec = null;
-    if (vstream) { vstream.getTracks().forEach(function (t) { t.stop(); }); vstream = null; }   // マイクを切る
-    if (blob.size < 500) { vsay('声が録れていませんでした。もう一度長押しして話してください', true); return; }
+  function voiceStart() {   // 長押しが決まったとき（画面に出す）
+    if (chEdI < 0) return;
+    if (!window.kirisunToken) { vsay('声の入力は、ホーム画面のアプリ（ログインして使う方）で使えます', true); return; }
+    if (!vOk()) { vsay('このスマホでは録音が使えません', true); return; }
+    if (!navigator.onLine) { vsay('電波がないので声の入力は使えません。数字ボタンで入れてください', true); return; }
+    if (!vwant) vRecStart();
+    document.body.classList.add('rec-on'); vsay('🔴 録音中…　話し終わったら指を離す');
+  }
+  function voiceStop() {   // 指を離したとき
+    document.body.classList.remove('rec-on');
+    if (!vwant) return; vwant = false;
+    var r = vrec; if (!r) { vsay('マイクの準備が間に合いませんでした。もう一度押したまま話してください', true); return; }
+    if (Date.now() - vt0 < 600) { vRecCancel(); vsay('短すぎました。押したまま話して、話し終わってから指を離してください', true); return; }
+    r.onstop = function () { voiceSend(r); }; vrec = null;
+    try { r.stop(); } catch (e) {}
+    vIdle();
+  }
+  function voiceSend(r) {
+    var mt = (r && r.mimeType) || 'audio/mp4', blob = new Blob(vchunks, {type: mt}), si = chEdI;
+    if (blob.size < 500) { vsay('声が録れていませんでした。もう一度押したまま話してください', true); return; }
     vsay('⏳ 聞き取っています…');
     var fd = new FormData(); fd.append('file', blob, /webm/.test(mt) ? 'voice.webm' : 'voice.mp4');
     window.kirisunToken().then(function (tok) {
       return fetch(window.kirisunSB.url + '/functions/v1/transcribe', {method: 'POST', headers: {Authorization: 'Bearer ' + tok, apikey: window.kirisunSB.key}, body: fd});
-    }).then(function (r) { return r.json().then(function (j) { return {ok: r.ok, j: j}; }); }).then(function (x) {
+    }).then(function (x) { return x.json().then(function (j) { return {ok: x.ok, j: j}; }); }).then(function (x) {
       if (!x.ok) { vsay(x.j && x.j.error === 'no_key' ? '声の聞き取りの準備（OpenAIのキー）がまだです' : '聞き取りに失敗しました（' + ((x.j && (x.j.detail || x.j.error)) || '') + '）', true); return; }
       var t = String(x.j.text || '').trim();
-      if (!t) { vsay('声が聞き取れませんでした。もう一度長押しして話してください', true); return; }
+      if (!t) { vsay('声が聞き取れませんでした。もう一度押したまま話してください', true); return; }
       if (chEdI !== si) chEdOpen(si);
       var hit = voiceParse(t);
       if (!hit) { vsay('聞き取り：「' + t + '」　数字が分かりませんでした', true); return; }
@@ -3419,14 +3436,15 @@ button.fd-row:active { background: var(--surface-2); }
       var lb = e.target.closest('.cf-lb[data-cpipe],.cf-phit[data-cpipe]');   // 寸法の文字でも、管そのものでも長押しできる
       if (lb) {   // 寸法の文字を長押し：声で入れる
         var si = Number(lb.getAttribute('data-cpipe')), ms = lb.getAttribute('data-cmset');
-        tm = setTimeout(function () { fired = true; tm = 0; vArm = true; buzz(1); if (ms) chSetMode(si, ms); chEdOpen(si); voiceStart(); }, 380);
+        vRecStart();   // 押した瞬間から録音（長押しにならなければ捨てる）
+        tm = setTimeout(function () { fired = true; tm = 0; vArm = true; buzz(1); if (ms) chSetMode(si, ms); chEdOpen(si); voiceStart(); }, 350);
         return;
       }
       var f = e.target.closest('[data-cflip]'); if (!f) return;
       var i = Number(f.getAttribute('data-cflip'));
       tm = setTimeout(function () { fired = true; tm = 0; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} if (chEdI >= 0) chEdClose(); openChainPick(i); }, 520);
     });
-    function cancel() { if (tm) { clearTimeout(tm); tm = 0; } }
+    function cancel() { if (tm) { clearTimeout(tm); tm = 0; if (!vArm) vRecCancel(); } }
     function lift() { cancel(); if (vArm) { vArm = false; buzz(2); voiceStop(); } }   // 指を離したら録音を止めて送る
     document.addEventListener('touchend', lift, true); document.addEventListener('pointerup', lift, true);
     $('chFig').addEventListener('pointerup', cancel); $('chFig').addEventListener('pointercancel', cancel); $('chFig').addEventListener('pointerleave', cancel);
