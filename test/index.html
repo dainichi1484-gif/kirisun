@@ -3270,7 +3270,7 @@ button.fd-row:active { background: var(--surface-2); }
   function voiceParse(t) {   // → {refs:[a,b], mode, val, label}
     var x = String(t).replace(/\s/g, '');
     x = x.replace(/心|しん|シン|新|真|神/g, '芯').replace(/芯芯|芯身|芯々|芯の芯/g, '芯々').replace(/身/g, '芯');
-    x = x.replace(/はなれ|ハナレ|話れ|放れ/g, '離れ').replace(/めん|メン|麺/g, '面').replace(/はし|ハシ|橋|箸/g, '端').replace(/さき|サキ/g, '先').replace(/そと/g, '外').replace(/うち/g, '内');
+    x = x.replace(/はなれ|ハナレ|話れ|放れ/g, '離れ').replace(/めん|メン|麺|つら|ツラ|面ら/g, '面').replace(/はし|ハシ|橋|箸/g, '端').replace(/さき|サキ/g, '先').replace(/そと/g, '外').replace(/うち/g, '内');
     var PIPE = '(?:缶|館|官|感|巻|かん|カン|管|パイプ|ぱいぷ|配管)', FIT = '(?:継ぎ手|継手|つぎて|ツギテ|次手|ジョイント)';
     x = x.replace(new RegExp(PIPE + 'の?(?:外側|外面|外)', 'g'), '外').replace(new RegExp(PIPE + 'の?(?:内側|内面|内)', 'g'), '内').replace(new RegExp(PIPE + 'の?面', 'g'), '▲').replace(new RegExp(PIPE + 'の?芯', 'g'), '芯')
          .replace(new RegExp(FIT + 'の?(?:面|先端|先|端|口)', 'g'), '先').replace(new RegExp(FIT + 'の?芯', 'g'), '芯').replace(/外側/g, '外').replace(/内側/g, '内')
