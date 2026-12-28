@@ -372,6 +372,7 @@ body:not(.full) .kp button { padding: 11px 0; }
 .vk input { flex: 1; min-width: 0; height: 48px; border: 2px solid var(--focus, #3478f6); border-radius: 10px; padding: 0 12px; font: 700 18px/1 var(--font-ui); background: var(--bg); color: var(--ink); }
 .vk-x { appearance: none; border: 0; background: var(--surface-2, #e4e6e0); border-radius: 10px; height: 48px; padding: 0 10px; font: 700 12px/1.2 var(--font-ui); color: var(--ink); }
 body.vmode .kp, body.vmode #chEdRefs { display: none; }
+body.rec-on .ch-ed-voice { background: rgba(216, 59, 45, .14); color: #b3261e; font-weight: 800; }
 .kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
 .kp button { appearance: none; border: 0; background: var(--surface, #fff); box-shadow: 0 0 0 1px var(--line, #d0d3cb); border-radius: 12px; padding: 13px 0; font: 700 22px/1 var(--font-ui); color: var(--ink); touch-action: manipulation; }
 .kp button:active { background: var(--surface-2, #e4e6e0); }
@@ -614,9 +615,9 @@ button.fd-row:active { background: var(--surface-2); }
       </div>
       <div class="ch-fig" id="chFigBox"><div class="ch-routes" id="chRoutes" hidden></div><svg class="ch-svg" id="chFig" role="img" aria-label="つないだ継手と管の図"></svg>
         <div class="ch-ed" id="chEd" hidden>
-          <div class="ch-ed-r"><span class="ch-ed-l" id="chEdL"></span><input id="chEdIn" readonly inputmode="none" autocomplete="off" enterkeyhint="done" aria-labelledby="chEdL"><span class="ch-ed-u">mm</span><button type="button" class="ch-ed-mic" id="chEdMic" aria-label="声で入れる">🎤</button><button type="button" class="ch-ed-ok" id="chEdOk">決定</button></div>
+          <div class="ch-ed-r"><span class="ch-ed-l" id="chEdL"></span><input id="chEdIn" readonly inputmode="none" autocomplete="off" enterkeyhint="done" aria-labelledby="chEdL"><span class="ch-ed-u">mm</span><button type="button" class="ch-ed-ok" id="chEdOk">決定</button></div>
           <div class="ch-ed-voice" id="chEdVoice" hidden></div>
-          <div class="vk" id="vk" hidden><input id="vkIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="キーボードの🎤を押して話す（例：芯面300）"><button type="button" id="vkX" class="vk-x">数字ボタン</button></div>
+
           <div class="ch-ed-r2" id="chEdRefs"></div>
           <div class="ch-ed-res" id="chEdRes" aria-live="polite"></div>
           <div class="kp" id="kp"><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="." class="kp-x">.</button><button type="button" data-k="0">0</button><button type="button" data-k="bs" class="kp-x" aria-label="1文字消す">⌫</button></div>
@@ -2449,7 +2450,7 @@ button.fd-row:active { background: var(--surface-2); }
         h += '<button type="button" class="cut-r' + (on ? ' on' : '') + '" data-cutr="' + rt.r + '" data-cuti="' + i + '"><span class="cut-n">' + chNo(i) + '</span><span class="cut-s"><b>' + esc(sizeLabel(st.sys, g.size)) + '</b>' + (isNaN(g.m) ? '' : '　' + esc(chMeasNameG(g)) + ' ' + fmt(g.m)) + '</span>' + v + '</button>';
       });
     });
-    el.innerHTML = '<p class="cut-tip">寸法をタップ：数字で入れる・長押し：声で入れる　継手をタップ：回す・長押し：種類を変える</p><div class="cut-h"><span>切る長さ</span><button type="button" id="cutReset">はじめから</button></div>' + h;
+    el.innerHTML = '<p class="cut-tip">寸法をタップ：数字で入れる・押したまま話す：声で入れる　継手をタップ：回す・長押し：種類を変える</p><div class="cut-h"><span>切る長さ</span><button type="button" id="cutReset">はじめから</button></div>' + h;
   }
   function chRefresh() {   // 入力中は一覧を作り直さず、数字と図だけ更新
     var c = chain(), R = chSegs(c);
@@ -3310,29 +3311,55 @@ button.fd-row:active { background: var(--surface-2); }
     return '';
   }
   var voiceRec = null;
-  // 声の入力：iPhoneのキーボードの音声入力（🎤）で話した文字を読み取る
-  var vkTm = 0;
-  function voiceStart() {
+  // 声の入力：寸法を押している間だけ録音 → 指を離すとサーバー（OpenAIの音声認識）で文字にして読み取る
+  var vrec = null, vstream = null, vchunks = [], vt0 = 0, vwant = false;
+  function vsay(t, bad) { var box = $('chEdVoice'); box.hidden = false; box.textContent = t; box.classList.toggle('bad', !!bad); }
+  function voiceStart() {   // 長押しが決まったとき
     if (chEdI < 0) return;
-    document.body.classList.add('vmode');
-    $('vk').hidden = false; var inp = $('vkIn'); inp.value = '';
-    var box = $('chEdVoice'); box.hidden = false; box.classList.remove('bad'); box.textContent = 'キーボードの🎤を押して「500」「芯面300」のように話してください';
-    try { inp.focus(); } catch (e) {}
+    if (!window.kirisunToken) { vsay('声の入力は、ホーム画面のアプリ（ログインして使う方）で使えます', true); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { vsay('このスマホでは録音が使えません', true); return; }
+    if (!navigator.onLine) { vsay('電波がないので声の入力は使えません。数字ボタンで入れてください', true); return; }
+    vwant = true; vchunks = [];
+    document.body.classList.add('rec-on'); vsay('🔴 録音中…　話し終わったら指を離す');
+    var go = function (st) {
+      if (!vwant) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+      vstream = st;
+      var mt = MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+      try { vrec = mt ? new MediaRecorder(st, {mimeType: mt}) : new MediaRecorder(st); } catch (e) { vrec = new MediaRecorder(st); }
+      vrec.ondataavailable = function (e) { if (e.data && e.data.size) vchunks.push(e.data); };
+      vrec.onstop = voiceSend;
+      vrec.start(); vt0 = Date.now();
+    };
+    if (vstream && vstream.active) go(vstream);
+    else navigator.mediaDevices.getUserMedia({audio: true}).then(go).catch(function (e) {
+      vwant = false; document.body.classList.remove('rec-on');
+      vsay(e && e.name === 'NotAllowedError' ? 'マイクが許可されていません。許可してから、もう一度長押ししてください' : 'マイクを使えませんでした（' + (e && e.name) + '）', true);
+    });
   }
-  function voiceEnd() { document.body.classList.remove('vmode'); $('vk').hidden = true; try { $('vkIn').blur(); } catch (e) {} }
-  function voiceTry(final) {
-    var t = $('vkIn').value.trim(); if (!t) return;
-    var hit = voiceParse(t);
-    if (!hit) { if (final) { var box = $('chEdVoice'); box.hidden = false; box.classList.add('bad'); box.textContent = '「' + t + '」　数字が分かりませんでした。直すか、もう一度話してください'; } return; }
-    voiceEnd(); voiceDone(t, hit);
+  function voiceStop() {   // 指を離したとき
+    if (!vwant) return; vwant = false; document.body.classList.remove('rec-on');
+    if (vrec && vrec.state === 'recording') { if (Date.now() - vt0 < 500) { vsay('短すぎました。押したまま話して、話し終わってから指を離してください', true); vrec.onstop = null; } try { vrec.stop(); } catch (e) {} }
   }
-  $('vkIn').addEventListener('input', function () { clearTimeout(vkTm); vkTm = setTimeout(function () { voiceTry(false); }, 1300); });
-  $('vkIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(vkTm); voiceTry(true); } });
-  $('vkX').addEventListener('click', function () { voiceEnd(); $('chEdVoice').hidden = true; });
-  if (window.visualViewport) {   // キーボードが出ても入力欄が隠れないように、下の枠をキーボードの上に乗せる
-    var vvFix = function () { var vv = window.visualViewport, kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); $('chEd').style.bottom = (document.body.classList.contains('full') ? '' : kb + 'px'); };
-    window.visualViewport.addEventListener('resize', vvFix); window.visualViewport.addEventListener('scroll', vvFix);
+  function voiceSend() {
+    var mt = (vrec && vrec.mimeType) || 'audio/mp4', blob = new Blob(vchunks, {type: mt}), si = chEdI;
+    vrec = null;
+    if (vstream) { vstream.getTracks().forEach(function (t) { t.stop(); }); vstream = null; }   // マイクを切る
+    if (blob.size < 500) { vsay('声が録れていませんでした。もう一度長押しして話してください', true); return; }
+    vsay('⏳ 聞き取っています…');
+    var fd = new FormData(); fd.append('file', blob, /webm/.test(mt) ? 'voice.webm' : 'voice.mp4');
+    window.kirisunToken().then(function (tok) {
+      return fetch(window.kirisunSB.url + '/functions/v1/transcribe', {method: 'POST', headers: {Authorization: 'Bearer ' + tok, apikey: window.kirisunSB.key}, body: fd});
+    }).then(function (r) { return r.json().then(function (j) { return {ok: r.ok, j: j}; }); }).then(function (x) {
+      if (!x.ok) { vsay(x.j && x.j.error === 'no_key' ? '声の聞き取りの準備（OpenAIのキー）がまだです' : '聞き取りに失敗しました（' + ((x.j && (x.j.detail || x.j.error)) || '') + '）', true); return; }
+      var t = String(x.j.text || '').trim();
+      if (!t) { vsay('声が聞き取れませんでした。もう一度長押しして話してください', true); return; }
+      if (chEdI !== si) chEdOpen(si);
+      var hit = voiceParse(t);
+      if (!hit) { vsay('聞き取り：「' + t + '」　数字が分かりませんでした', true); return; }
+      voiceDone(t, hit);
+    }).catch(function () { vsay('聞き取りに失敗しました。電波を確認して、もう一度試してください', true); });
   }
+  function voiceEnd() {}
   var voicePend = '';
   function voiceDone(heard, hit) {
     var box = $('chEdVoice');
@@ -3354,7 +3381,6 @@ button.fd-row:active { background: var(--surface-2); }
     var r = e.target.closest('[data-vdre]');
     if (r) { r.getAttribute('data-vdre').split(',').forEach(function (k) { voiceDictSet(k, ''); }); $('chEdVoice').innerHTML = '覚えた言い方を消しました。次に声で入れたとき、もう一度聞きます'; }
   });
-  $('chEdMic').addEventListener('click', voiceStart);
   $('kp').addEventListener('click', function (e) {
     var b = e.target.closest('[data-k]'); if (!b || chEdI < 0) return;
     var k = b.getAttribute('data-k'), inp = $('chEdIn'), v = kpFresh ? '' : inp.value;
@@ -3383,8 +3409,7 @@ button.fd-row:active { background: var(--surface-2); }
       var lb = e.target.closest('.cf-lb[data-cpipe]');
       if (lb) {   // 寸法の文字を長押し：声で入れる
         var si = Number(lb.getAttribute('data-cpipe')), ms = lb.getAttribute('data-cmset');
-        tm = setTimeout(function () { fired = true; tm = 0; vArm = true; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} if (ms) chSetMode(si, ms); chEdOpen(si);
-          var bx = $('chEdVoice'); bx.hidden = false; bx.classList.remove('bad'); bx.textContent = '指を離すと聞き取りを始めます'; }, 450);
+        tm = setTimeout(function () { fired = true; tm = 0; vArm = true; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} if (ms) chSetMode(si, ms); chEdOpen(si); voiceStart(); }, 400);
         return;
       }
       var f = e.target.closest('[data-cflip]'); if (!f) return;
@@ -3392,10 +3417,10 @@ button.fd-row:active { background: var(--surface-2); }
       tm = setTimeout(function () { fired = true; tm = 0; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} if (chEdI >= 0) chEdClose(); openChainPick(i); }, 520);
     });
     function cancel() { if (tm) { clearTimeout(tm); tm = 0; } }
-    function lift() { cancel(); if (vArm) { vArm = false; voiceStart(); } }   // 指を離した瞬間（＝タップ扱い）にマイクを始める：iPhoneはこうしないと聞き取りが始まらない
+    function lift() { cancel(); if (vArm) { vArm = false; voiceStop(); } }   // 指を離したら録音を止めて送る
     document.addEventListener('touchend', lift, true); document.addEventListener('pointerup', lift, true);
     $('chFig').addEventListener('pointerup', cancel); $('chFig').addEventListener('pointercancel', cancel); $('chFig').addEventListener('pointerleave', cancel);
-    $('chFig').addEventListener('pointermove', function (e) { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10) cancel(); });
+    $('chFig').addEventListener('pointermove', function (e) { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 18) cancel(); });
     $('chFig').addEventListener('click', function (e) { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     $('chFig').addEventListener('contextmenu', function (e) { if (e.target.closest('[data-cflip],.cf-lb')) e.preventDefault(); });
   })();
@@ -4012,6 +4037,16 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
       return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return {ok: r.ok, status: r.status, j: j}; });
     });
   }
+  var tokCache = null, tokUntil = 0;
+  window.kirisunSB = {url: SB_URL, key: SB_KEY};
+  window.kirisunToken = function () {   // 声の聞き取りなど、サーバーに頼むときの通行証
+    if (tokCache && Date.now() < tokUntil) return Promise.resolve(tokCache);
+    var a = load(); if (!a || !a.rt) return Promise.reject('no_login');
+    return api('/auth/v1/token?grant_type=refresh_token', {refresh_token: a.rt}).then(function (r) {
+      if (!r.ok) throw 'refresh';
+      a.rt = r.j.refresh_token; save(a); tokCache = r.j.access_token; tokUntil = Date.now() + 50 * 60 * 1000; return tokCache;
+    });
+  };
   function claim(tok) { return api('/rest/v1/rpc/claim_device', {p_device: dev(), p_name: devName()}, tok); }
   var OTHER = 'このIDは別のスマホで使われています。機種変更などのときは、ダイニチ設備の石橋まで連絡してください。';
   function lockOut(text) { var a = load() || {}; save({email: a.email}); show('login', text); }
@@ -4020,7 +4055,7 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
     if (!navigator.onLine || !a.rt) return;
     api('/auth/v1/token?grant_type=refresh_token', {refresh_token: a.rt}).then(function (r) {
       if (!r.ok) { if (r.status === 400 || r.status === 401 || r.status === 403) lockOut('ログインの有効期限が切れたか、IDが止められています。もう一度ログインしてください。'); return; }
-      a.rt = r.j.refresh_token; save(a);
+      a.rt = r.j.refresh_token; save(a); tokCache = r.j.access_token; tokUntil = Date.now() + 50 * 60 * 1000;
       return claim(r.j.access_token).then(function (c) {
         if (!c.ok) return;
         if (c.j === 'ok') { a.until = Date.now() + DAYS; save(a); hide(); }
@@ -4040,7 +4075,7 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
         if (!c.ok) throw {t: 'ログインの確認ができませんでした。少し時間をおいて、もう一度試してください。'};
         if (c.j === 'other_device') throw {t: OTHER};
         if (c.j !== 'ok') throw {t: 'ログインの確認ができませんでした。'};
-        save({email: email, rt: r.j.refresh_token, until: Date.now() + DAYS});
+        save({email: email, rt: r.j.refresh_token, until: Date.now() + DAYS}); tokCache = r.j.access_token; tokUntil = Date.now() + 50 * 60 * 1000;
         document.getElementById('agPass').value = '';
         hide();
       });
