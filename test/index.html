@@ -3275,7 +3275,8 @@ button.fd-row:active { background: var(--surface-2); }
       return /外/.test(w) ? 'o' : (/内/.test(w) ? 'i' : (/端|先/.test(w) ? 't' : 'c'));
     };
     if (/離れ/.test(head)) return {mode: 'off', refs: ['c', 'c'], val: val, label: '離れ'};
-    if (/芯々/.test(head) || head === '' || head === '芯') return {mode: 'cc', refs: ['c', 'c'], val: val, label: '芯々'};
+    if (!head.replace(/[のはでをえ、。ー]/g, '')) return {keep: true, val: val, label: ''};   // 数字だけ：今の測り方のまま
+    if (/芯々/.test(head) || head === '芯') return {mode: 'cc', refs: ['c', 'c'], val: val, label: '芯々'};
     var m = head.match(/^(芯|◎|▲|外面|外|内面|内|端|先)(?:の|から|〜|～|ー|と)?(芯|◎|▲|外面|外|内面|内|端|先)?/);
     if (!m) return {mode: 'cc', refs: ['c', 'c'], val: val, label: '芯々'};
     var a = word(m[1]), b = m[2] ? word(m[2]) : a;
@@ -3285,7 +3286,8 @@ button.fd-row:active { background: var(--surface-2); }
   function voiceApply(r) {
     var c = chain(), i = chEdI; if (i < 0) return '入れる管が選ばれていません';
     var g = chSegs(c).segs[i]; if (!g) return '';
-    if (r.mode === 'off') { if (!g.offOk) return 'この管は45°振りではないので「離れ」は使えません'; c.modes[i] = 'off'; c.refs[i] = ['c', 'c']; }
+    if (r.keep) { /* 数字だけ：測り方は変えない */ }
+    else if (r.mode === 'off') { if (!g.offOk) return 'この管は45°振りではないので「離れ」は使えません'; c.modes[i] = 'off'; c.refs[i] = ['c', 'c']; }
     else {
       if (c.modes[i] === 'off') c.modes[i] = 'cc';
       var A = g.A.refsCC || g.A.refs, B = g.B.refsCC || g.B.refs, a = r.refs[0], b = r.refs[1];
