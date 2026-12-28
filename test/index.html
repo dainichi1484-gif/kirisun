@@ -4085,7 +4085,7 @@ html.auth-lock, html.auth-lock body { overflow: hidden !important; }
   var a = load();
   if (a && a.rt && a.until > Date.now()) { hide(); check(a); }
   else if (a && a.rt && navigator.onLine) { show('login'); check(a); }
-  else if (ios && !standalone) show('install');
+  else if (false) show('install');
   else show('login', a && a.rt ? '30日以上ログインの確認ができていません。電波のあるところで開き直すか、もう一度ログインしてください。' : '');
   window.addEventListener('online', function () { var b = load(); if (b && b.rt) check(b); });
 })();
