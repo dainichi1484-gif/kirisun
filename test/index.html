@@ -373,6 +373,7 @@ body:not(.full) .kp button { padding: 11px 0; }
 .vk-x { appearance: none; border: 0; background: var(--surface-2, #e4e6e0); border-radius: 10px; height: 48px; padding: 0 10px; font: 700 12px/1.2 var(--font-ui); color: var(--ink); }
 body.vmode .kp, body.vmode #chEdRefs { display: none; }
 body.rec-on .ch-ed-voice { background: rgba(216, 59, 45, .14); color: #b3261e; font-weight: 800; }
+body.rec-on .ch-fig { box-shadow: 0 0 0 4px #d83b2d, 0 6px 14px rgba(0,0,0,.14); }
 .kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
 .kp button { appearance: none; border: 0; background: var(--surface, #fff); box-shadow: 0 0 0 1px var(--line, #d0d3cb); border-radius: 12px; padding: 13px 0; font: 700 22px/1 var(--font-ui); color: var(--ink); touch-action: manipulation; }
 .kp button:active { background: var(--surface-2, #e4e6e0); }
@@ -3404,12 +3405,23 @@ button.fd-row:active { background: var(--surface-2); }
   })();
   (function () {   // 図の継手を長押し：継手の種類を選ぶ
     var tm = 0, fired = false, sx = 0, sy = 0, vArm = false;
+    // 合図：ブルッ（Androidは振動、iPhoneはスイッチの触覚）＋「ピッ」という音
+    var actx = null, hsw = null;
+    function kick() { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+    document.addEventListener('touchend', kick, {passive: true}); document.addEventListener('click', kick);
+    function beep(f, t0, d) { if (!actx) return; var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0.0001, actx.currentTime + t0); g.gain.exponentialRampToValueAtTime(0.35, actx.currentTime + t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + t0 + d); o.connect(g); g.connect(actx.destination); o.start(actx.currentTime + t0); o.stop(actx.currentTime + t0 + d + 0.02); }
+    function buzz(n) {
+      try { if (navigator.vibrate) navigator.vibrate(n === 1 ? 30 : [20, 60, 20]); } catch (e) {}
+      try { if (!hsw) { var l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.setAttribute('switch', ''); l.appendChild(c); l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none'; document.body.appendChild(l); hsw = l; } hsw.click(); } catch (e) {}
+      try { if (n === 1) beep(1200, 0, 0.09); else { beep(900, 0, 0.07); beep(900, 0.11, 0.07); } } catch (e) {}
+    }
     $('chFig').addEventListener('pointerdown', function (e) {
       fired = false; sx = e.clientX; sy = e.clientY;
-      var lb = e.target.closest('.cf-lb[data-cpipe]');
+      kick();
+      var lb = e.target.closest('.cf-lb[data-cpipe],.cf-phit[data-cpipe]');   // 寸法の文字でも、管そのものでも長押しできる
       if (lb) {   // 寸法の文字を長押し：声で入れる
         var si = Number(lb.getAttribute('data-cpipe')), ms = lb.getAttribute('data-cmset');
-        tm = setTimeout(function () { fired = true; tm = 0; vArm = true; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} if (ms) chSetMode(si, ms); chEdOpen(si); voiceStart(); }, 400);
+        tm = setTimeout(function () { fired = true; tm = 0; vArm = true; buzz(1); if (ms) chSetMode(si, ms); chEdOpen(si); voiceStart(); }, 380);
         return;
       }
       var f = e.target.closest('[data-cflip]'); if (!f) return;
@@ -3417,10 +3429,10 @@ button.fd-row:active { background: var(--surface-2); }
       tm = setTimeout(function () { fired = true; tm = 0; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} if (chEdI >= 0) chEdClose(); openChainPick(i); }, 520);
     });
     function cancel() { if (tm) { clearTimeout(tm); tm = 0; } }
-    function lift() { cancel(); if (vArm) { vArm = false; voiceStop(); } }   // 指を離したら録音を止めて送る
+    function lift() { cancel(); if (vArm) { vArm = false; buzz(2); voiceStop(); } }   // 指を離したら録音を止めて送る
     document.addEventListener('touchend', lift, true); document.addEventListener('pointerup', lift, true);
     $('chFig').addEventListener('pointerup', cancel); $('chFig').addEventListener('pointercancel', cancel); $('chFig').addEventListener('pointerleave', cancel);
-    $('chFig').addEventListener('pointermove', function (e) { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 18) cancel(); });
+    $('chFig').addEventListener('pointermove', function (e) { if (!vArm && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 28) cancel(); });
     $('chFig').addEventListener('click', function (e) { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     $('chFig').addEventListener('contextmenu', function (e) { if (e.target.closest('[data-cflip],.cf-lb')) e.preventDefault(); });
   })();
